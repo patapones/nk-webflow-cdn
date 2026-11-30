@@ -1,5 +1,5 @@
 /*!
- * Avis v1.4.0 · avis en diapositives avec barres de progression (L'Art du Regard, accueil) · module NK Studio créa
+ * Avis v1.5.0 · avis en diapositives avec barres de progression (L'Art du Regard, accueil) · module NK Studio créa
  * Montage : 13-webflow/avis-montage.md
  *
  * Ciblage par attributs uniquement (aucune classe) :
@@ -18,6 +18,7 @@
  *    BARRES façon « stories » : barres des avis précédents pleines, barre en cours qui se remplit de 0 à 100 %,
  *    barres suivantes vides ; un trait qu'on vide sort toujours par la droite (son bord gauche rejoint le droit),
  *    un trait qu'on remplit part toujours de la gauche ; retour au 1er avis = les traits pleins sortent à droite.
+ *  - v1.5.0 (Kevin) : les lignes apparaissent et disparaissent aussi en fondu, pendant leur montée derrière le cache.
  *
  * Le module : clic sur une barre = cet avis ; glisser au doigt = suivant / précédent ; pause : souris sur la
  * citation, clavier dans le bloc, bloc à moins de moitié à l'écran, onglet caché ; mouvement réduit : pas de
@@ -148,7 +149,7 @@
       var LA = lines(prev), LB = lines(i), split = !!(LINES[prev] && LINES[i]);
       pending = function () {
         gsap.set(a, { autoAlpha: 0 }); gsap.set(b, { autoAlpha: 1 });
-        gsap.set(LA.concat(LB), { yPercent: 0 });
+        gsap.set(LA.concat(LB), { yPercent: 0, opacity: 1 });
         pending = null;
       };
       var done = function () { swap = null; if (pending) pending(); };
@@ -156,10 +157,11 @@
         // sortie : power3.in (part doucement, finit vite) ; entrée : power3.out (arrive vite, se pose doucement) ;
         // l'entrée commence avant la fin de la sortie : la vitesse se transmet d'une ligne à l'autre, sans arrêt
         swap = gsap.timeline({ onComplete: done })
-          .to(LA, { yPercent: -105, duration: 0.65, ease: 'power3.in', stagger: 0.06 }, 0)
-          .set(LB, { yPercent: 105 }, 0)
+          .to(LA, { yPercent: -105, opacity: 0, duration: 0.65, ease: 'power3.in', stagger: 0.06 }, 0)
+          .set(LB, { yPercent: 105, opacity: 0 }, 0)
           .set(b, { autoAlpha: 1 }, 0)
-          .to(LB, { yPercent: 0, duration: 1, ease: 'power3.out', stagger: 0.08 }, 0.5);
+          .to(LB, { yPercent: 0, duration: 1, ease: 'power3.out', stagger: 0.08 }, 0.5)
+          .to(LB, { opacity: 1, duration: 0.9, ease: 'power1.out', stagger: 0.08 }, 0.5);
       } else {
         swap = gsap.timeline({ onComplete: done })
           .to(a, { autoAlpha: 0, duration: 0.5, ease: 'power2.in' }, 0)
