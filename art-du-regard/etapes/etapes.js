@@ -1,5 +1,5 @@
 /*!
- * Étapes v1.0.0 · sommaire qui se déplie (L'Art du Regard, accueil) · module NK Studio créa
+ * Étapes v1.1.0 · sommaire qui se déplie (L'Art du Regard, accueil) · module NK Studio créa
  * Fiche : 13-webflow/demo-etapes/FICHE-WEBFLOW-ETAPES.md · montage : 13-webflow/etapes-montage.md
  *
  * Ciblage par attributs data-steps-* uniquement (aucune classe). Le module :
@@ -9,6 +9,8 @@
  *  - démarre seul (v1.0.0, sans stack-base.js) et se relance proprement aux paliers de Webflow (992 / 991 / 479)
  *    grâce à gsap.matchMedia ; mouvement réduit : pas de passage automatique, changements instantanés.
  *  - bouton Pause facultatif ([data-steps-play]) : absent de l'accueil pour le moment (décision du 30/11).
+ *  - v1.1.0 : pause au survol limitée au texte (titres et paragraphe de l'étape ouverte), plus sur toute la section :
+ *    le curseur se trouvait presque toujours sur la section en arrivant, et le minuteur restait en pause.
  *
  * Dépendances : GSAP + SplitText (réglages GSAP du site Webflow). Pas de ScrollTrigger, pas de Lenis.
  */
@@ -22,6 +24,8 @@
     '[data-steps-item]{position:absolute;left:0;top:0;width:100%;pointer-events:none}',
     '[data-steps-title]{pointer-events:auto;transform-origin:0 0;cursor:pointer}',
     '[data-steps-body]{pointer-events:none}',
+    /* v1.1.0 : le paragraphe de l'étape ouverte reçoit le survol (pause du minuteur pendant la lecture) */
+    '[data-steps-item][data-steps-open="true"] [data-steps-body]{pointer-events:auto}',
     /* chiffres : le « 0 » reste, le chiffre d'après roule dans sa fenêtre ; un élément en ligne ignore transform → blocs */
     '[data-steps-num],[data-steps-count]{overflow:hidden}',   /* masque : le chiffre d\'une étape repliée sort du cadre */
     '.nk-z,.nk-dg{display:inline-block;vertical-align:top}',
@@ -209,12 +213,12 @@
     }
 
     /* ---------- trait minuteur : segment [a ; b] (%) qui descend en DUR s, puis l'étape suivante s'ouvre ---------- */
-    var R = { a: 0, b: 0 }, grow = null, shrink = null, visible = false, hover = false, paused = false;
+    var R = { a: 0, b: 0 }, grow = null, shrink = null, visible = false, hover = false, kbd = false, paused = false;
     function paint() { if (fill) fill.style.clipPath = 'inset(' + R.a + '% 0 ' + (100 - R.b) + '% 0)'; }
     function startGrow() {
       R.a = 0; R.b = 0; paint();
       grow = gsap.to(R, { b: 100, duration: DUR, ease: 'none', onUpdate: paint, onComplete: function () { open((cur + 1) % n, true); } });
-      if (!visible || hover || paused) grow.pause();
+      if (!visible || hover || kbd || paused) grow.pause();
     }
     function open(i, auto) {
       if (grow) grow.kill();
@@ -223,7 +227,7 @@
       if (reduce) return;
       shrink = gsap.to(R, { a: R.b, duration: 0.6, ease: 'power2.inOut', onUpdate: paint, onComplete: startGrow });
     }
-    function sync() { if (grow) { if (visible && !hover && !paused) grow.resume(); else grow.pause(); } }
+    function sync() { if (grow) { if (visible && !hover && !kbd && !paused) grow.resume(); else grow.pause(); } }
 
     /* ---------- bouton Pause / Lecture ---------- */
     var label = play && play.querySelector('[data-steps-play-label]'), PL = [], swap = null, down = false;
@@ -290,13 +294,15 @@
         on(play, 'keyup', function (e) { if (e.key === 'Enter' || e.key === ' ') release(); });
       }
 
-      // le minuteur ne tourne que si le sommaire est à moitié visible ; pause au survol (souris) et au clavier
+      // le minuteur ne tourne que si le sommaire est à moitié visible ; pause au survol du texte (souris) et au clavier
       io = new IntersectionObserver(function (e) { visible = e[0].isIntersecting; sync(); }, { threshold: 0.5 });
       io.observe(list);
-      on(root, 'pointerenter', function (e) { if (e.pointerType === 'mouse') { hover = true; sync(); } });
-      on(root, 'pointerleave', function (e) { if (e.pointerType === 'mouse') { hover = false; sync(); } });
-      on(root, 'focusin', function (e) { if (e.target.matches(':focus-visible')) { hover = true; sync(); } });
-      on(root, 'focusout', function () { if (!root.matches(':hover')) { hover = false; sync(); } });
+      // v1.1.0 : survol = titres ou paragraphe de l'étape ouverte, pas toute la section
+      function onText(el) { return !!(el && el.closest && list.contains(el) && el.closest('[data-steps-title],[data-steps-body]')); }
+      on(list, 'pointerover', function (e) { if (e.pointerType === 'mouse') { hover = onText(e.target); sync(); } });
+      on(list, 'pointerout', function (e) { if (e.pointerType === 'mouse') { hover = onText(e.relatedTarget); sync(); } });
+      on(root, 'focusin', function (e) { if (e.target.matches(':focus-visible')) { kbd = true; sync(); } });
+      on(root, 'focusout', function (e) { if (!root.contains(e.relatedTarget)) { kbd = false; sync(); } });
       startGrow();
     }
     var io = null;
