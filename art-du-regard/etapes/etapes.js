@@ -1,5 +1,5 @@
 /*!
- * Étapes v1.3.0 · sommaire qui se déplie (L'Art du Regard, accueil) · module NK Studio créa
+ * Étapes v1.4.0 · sommaire qui se déplie (L'Art du Regard, accueil) · module NK Studio créa
  * Fiche : 13-webflow/demo-etapes/FICHE-WEBFLOW-ETAPES.md · montage : 13-webflow/etapes-montage.md
  *
  * Ciblage par attributs data-steps-* uniquement (aucune classe). Le module :
@@ -16,6 +16,7 @@
  *    il monte toujours par le bas, celui qui se ferme part vers le haut ; le petit numéro vertical garde le roulement.
  *  - v1.3.0 : pause au survol de toute la zone du sommaire (titres, textes et vides entre eux) : en v1.1.0, le minuteur
  *    repartait dans les vides et l'étape changeait au moment où l'on montait vers un titre.
+ *  - v1.4.0 (Kevin) : paragraphe en fondu ligne par ligne, de haut en bas (plus de cache ni de mouvement).
  *
  * Dépendances : GSAP + SplitText (réglages GSAP du site Webflow). Pas de ScrollTrigger, pas de Lenis.
  */
@@ -186,17 +187,11 @@
             } else gsap.set(el, { yPercent: 105, overwrite: true });
           });
         }
-        // v1.2.0 : sans flou ; avec SplitText, les lignes montent derrière un cache (mask) ; sinon simple fondu
-        var masked = LINES[k].length > 0, L = masked ? LINES[k] : [BD[k]];
-        if (open) {
-          if (masked) gsap.fromTo(L, { yPercent: 100 }, { yPercent: 0, duration: instant ? 0 : 0.9, ease: 'power3.out',
-            stagger: instant ? 0 : 0.08, delay: instant ? 0 : d * 0.45, overwrite: true, immediateRender: !!instant });
-          else gsap.fromTo(L, { autoAlpha: 0 }, { autoAlpha: 1, duration: instant ? 0 : 0.6, ease: 'power1.out',
-            delay: instant ? 0 : d * 0.45, overwrite: true, immediateRender: !!instant });
-        } else {
-          if (masked) gsap.to(L, { yPercent: -100, duration: instant ? 0 : 0.4, ease: 'power2.in', stagger: instant ? 0 : 0.03, overwrite: true });
-          else gsap.to(L, { autoAlpha: 0, duration: instant ? 0 : 0.3, ease: 'power1.in', overwrite: true });
-        }
+        // v1.4.0 : fondu ligne par ligne, de haut en bas (sans SplitText : le paragraphe entier en fondu)
+        var L = LINES[k].length ? LINES[k] : [BD[k]];
+        if (open) gsap.fromTo(L, { autoAlpha: 0 }, { autoAlpha: 1, duration: instant ? 0 : 0.7, ease: 'power1.out',
+          stagger: instant ? 0 : 0.12, delay: instant ? 0 : d * 0.45, overwrite: true, immediateRender: !!instant });
+        else gsap.to(L, { autoAlpha: 0, duration: instant ? 0 : 0.3, ease: 'power1.in', overwrite: true });
       });
 
       S.forEach(function (s, k) {
@@ -273,7 +268,7 @@
         if (!window.SplitText) return;
         var p = b.querySelector('p') || b;
         splits.push(SplitText.create(p, {
-          type: 'lines', mask: 'lines', autoSplit: true,
+          type: 'lines', autoSplit: true,
           onSplit: function (self) { LINES[k] = self.lines; if (started) { measure(); go(cur, true); } }
         }));
       });
