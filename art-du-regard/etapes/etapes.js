@@ -1,5 +1,5 @@
 /*!
- * Étapes v1.5.0 · sommaire qui se déplie (L'Art du Regard, accueil) · module NK Studio créa
+ * Étapes v1.6.0 · sommaire qui se déplie (L'Art du Regard, accueil) · module NK Studio créa
  * Fiche : 13-webflow/demo-etapes/FICHE-WEBFLOW-ETAPES.md · montage : 13-webflow/etapes-montage.md
  *
  * Ciblage par attributs data-steps-* uniquement (aucune classe). Le module :
@@ -19,6 +19,8 @@
  *  - v1.4.0 (Kevin) : paragraphe en fondu ligne par ligne, de haut en bas (plus de cache ni de mouvement).
  *  - v1.5.0 : classes d'aperçu du Designer (is-preview, is-preview-next…) retirées au démarrage, avant toute mesure,
  *    et remises au nettoyage : le canevas montre l'état de départ, le site garde la mise en page du module.
+ *  - v1.6.0 (vidéo de Kevin) : après un clic sur une étape, le trait remonte (se rétracte vers le haut) au lieu de
+ *    « tomber » vers le bas ; la résorption vers le bas reste pour le passage automatique (trait arrivé en bas).
  *
  * Dépendances : GSAP + SplitText (réglages GSAP du site Webflow). Pas de ScrollTrigger, pas de Lenis.
  */
@@ -242,7 +244,10 @@
       if (shrink) shrink.kill();
       if (i !== cur) { cur = i; go(i, false, auto); }
       if (reduce) return;
-      shrink = gsap.to(R, { a: R.b, duration: 0.6, ease: 'power2.inOut', onUpdate: paint, onComplete: startGrow });
+      // passage automatique : le trait arrivé en bas se résorbe vers le bas ; clic : il remonte, puis repart du haut
+      shrink = auto
+        ? gsap.to(R, { a: R.b, duration: 0.6, ease: 'power2.inOut', onUpdate: paint, onComplete: startGrow })
+        : gsap.to(R, { b: R.a, duration: 0.45, ease: 'power2.inOut', onUpdate: paint, onComplete: startGrow });
     }
     function sync() { if (grow) { if (visible && !hover && !kbd && !paused) grow.resume(); else grow.pause(); } }
 
