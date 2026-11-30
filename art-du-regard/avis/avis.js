@@ -1,22 +1,24 @@
 /*!
- * Avis v1.0.0 · avis en diapositives avec barres de progression (L'Art du Regard, accueil) · module NK Studio créa
+ * Avis v1.1.0 · avis en diapositives avec barres de progression (L'Art du Regard, accueil) · module NK Studio créa
  * Montage : 13-webflow/avis-montage.md
  *
  * Ciblage par attributs uniquement (aucune classe) :
  *   [data-avis]            racine (data-avis-duration = secondes par avis, 9 par défaut)
  *   [data-avis-list]       liste CMS des avis (empilés dans la même case par Webflow)
- *   [data-avis-item]       élément de la liste ; [data-avis-quote] = la citation (fondu ligne par ligne)
+ *   [data-avis-item]       élément de la liste (citation + mention)
  *   [data-avis-bar]        bouton de barre, un par avis (2e liste CMS, mêmes filtre et tri)
  * Le Designer montre l'état de départ par ses propres styles (1er avis visible, 1re barre foncée).
  * Le module :
- *  - passe d'un avis à l'autre : l'ancien s'efface, le nouveau apparaît en fondu ligne par ligne, de haut en bas,
- *    puis la mention ; la barre de l'avis en cours se remplit de gauche à droite pendant la durée ;
+ *  - passe d'un avis à l'autre par un seul fondu enchaîné (v1.1.0, retour de Kevin : la v1.0.0, en 4 temps
+ *    — effacement, blanc, lignes une à une, mention — était saccadée) : l'ancien s'efface en accélérant (sine.in),
+ *    le nouveau apparaît en ralentissant (sine.out), même durée = même vitesse au point de bascule, aucun arrêt ;
+ *    la barre de l'avis en cours se remplit de gauche à droite pendant la durée ;
  *  - clic sur une barre = cet avis ; glisser au doigt sur la citation = avis suivant / précédent ;
  *  - pause : souris sur la citation, clavier dans le bloc, bloc à moins de moitié à l'écran, onglet caché ;
  *  - mouvement réduit : pas de passage automatique, changements instantanés ;
  *  - accessibilité : barres = boutons nommés (« Afficher l'avis 2 sur 3 »), aria-current sur la barre en cours,
  *    avis cachés retirés de la lecture et du clavier (aria-hidden + inert), annonce seulement après une action.
- * Dépendances : GSAP (+ SplitText facultatif) des réglages du site. Pas de ScrollTrigger.
+ * Dépendances : GSAP des réglages du site. Pas de SplitText ni de ScrollTrigger.
  */
 (function () {
   'use strict';
@@ -43,15 +45,13 @@
     if (!list || !n) return null;
 
     var D = parseFloat(root.getAttribute('data-avis-duration')) || 9;
+    var FADE = 0.6;                                        // demi-fondu (s) : effacement puis apparition
     var reduce = !!cond.reduce;
     var ac = new AbortController();
     function on(el, ev, fn, o) { el.addEventListener(ev, fn, Object.assign({ signal: ac.signal }, o || {})); }
 
     var cur = 0, timer = null, swap = null, alive = true;
     var hover = false, kbd = false, visible = false, hidden = document.hidden;
-    var splits = [], LINES = [];
-    var QT = IT.map(function (it) { return it.querySelector('[data-avis-quote]'); });
-    var CAP = IT.map(function (it) { return it.querySelector('figcaption'); });
 
     // couleur « barre au repos » = celle d'un élément qui n'est pas le premier (Webflow : 20 % de la couleur titre)
     var rest = BI.length > 1 ? getComputedStyle(BI[1]).color : 'rgba(50, 50, 50, 0.2)';
@@ -67,8 +67,6 @@
         if (k === i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
       });
     }
-
-    function lines(k) { return (LINES[k] && LINES[k].length) ? LINES[k] : [QT[k]].filter(Boolean); }
 
     function fillTo(k, v, dur, ease) {
       var b = BT[k]; if (!b) return null;
@@ -105,28 +103,17 @@
         fillTo(prev, 0, 0); fillTo(i, 1, 0);
         return;
       }
-      fillTo(prev, 0, 0.5, 'power2.inOut');               // la barre quittée se rétracte vers la gauche
-      var L = lines(i);
+      fillTo(prev, 0, 0.6, 'sine.inOut');                 // la barre quittée se rétracte vers la gauche
+      // un seul fondu enchaîné : même durée de part et d'autre = vitesse continue au point de bascule
       swap = gsap.timeline({ onComplete: function () { swap = null; } })
-        .to(IT[prev], { autoAlpha: 0, duration: 0.35, ease: 'power1.in' })
-        .set(L, { opacity: 0 })
-        .set(CAP[i], { opacity: 0 })
-        .set(IT[i], { autoAlpha: 1 })
-        .to(L, { opacity: 1, duration: 0.7, ease: 'power1.out', stagger: 0.12 }, '+=0.1')
-        .to(CAP[i], { opacity: 1, duration: 0.6, ease: 'power1.out' }, '-=0.35');
+        .to(IT[prev], { autoAlpha: 0, duration: FADE, ease: 'sine.in' })
+        .fromTo(IT[i], { autoAlpha: 0 }, { autoAlpha: 1, duration: FADE, ease: 'sine.out', immediateRender: false });
       startTimer();
     }
 
-    /* ---------- démarrage, une fois les polices chargées (découpe en lignes) ---------- */
+    /* ---------- démarrage ---------- */
     function start() {
       if (!alive) return;
-      QT.forEach(function (el, k) {
-        if (!el || !window.SplitText) return;
-        splits.push(SplitText.create(el, {
-          type: 'lines', autoSplit: true,
-          onSplit: function (self) { LINES[k] = self.lines; }
-        }));
-      });
       // état de départ (remplace les styles d'aperçu du Designer)
       IT.forEach(function (it, k) { gsap.set(it, { autoAlpha: k === 0 ? 1 : 0 }); });
       BI.forEach(function (li) { li.style.color = rest; });
@@ -161,7 +148,7 @@
       startTimer();
     }
     var io = null;
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(start); else start();
+    start();
 
     /* ---------- nettoyage complet (changement de réglage de mouvement, changement de page) ---------- */
     return function cleanup() {
@@ -169,10 +156,8 @@
       ac.abort();
       if (io) io.disconnect();
       [timer, swap].forEach(function (t) { if (t) t.kill(); });
-      var all = [].concat.apply([], LINES).concat(IT, CAP, BT).filter(Boolean);
-      gsap.killTweensOf(all);
-      splits.forEach(function (s) { s.revert(); });
-      gsap.set(IT.concat(CAP).filter(Boolean), { clearProps: 'all' });
+      gsap.killTweensOf(IT.concat(BT));
+      gsap.set(IT, { clearProps: 'all' });
       IT.forEach(function (it) { it.removeAttribute('aria-hidden'); it.inert = false; });
       BT.forEach(function (b) { b.removeAttribute('aria-current'); b.style.removeProperty('--avis-progress'); });
       BI.forEach(function (li) { li.style.color = ''; });
@@ -187,7 +172,6 @@
     var roots = [].slice.call(document.querySelectorAll('[data-avis]'));
     if (!roots.length || !window.gsap) return;
     injectCSS();
-    if (window.SplitText && gsap.registerPlugin) gsap.registerPlugin(SplitText);
     gsap.matchMedia().add({ reduce: '(prefers-reduced-motion: reduce)', all: '(min-width: 0px)' }, function (ctx) {
       var cs = roots.map(function (root) { return avis(root, { reduce: ctx.conditions.reduce }); });
       return function () { cs.forEach(function (c) { if (typeof c === 'function') c(); }); };
