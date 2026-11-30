@@ -1,5 +1,5 @@
 /*!
- * Étapes v1.4.0 · sommaire qui se déplie (L'Art du Regard, accueil) · module NK Studio créa
+ * Étapes v1.5.0 · sommaire qui se déplie (L'Art du Regard, accueil) · module NK Studio créa
  * Fiche : 13-webflow/demo-etapes/FICHE-WEBFLOW-ETAPES.md · montage : 13-webflow/etapes-montage.md
  *
  * Ciblage par attributs data-steps-* uniquement (aucune classe). Le module :
@@ -17,6 +17,8 @@
  *  - v1.3.0 : pause au survol de toute la zone du sommaire (titres, textes et vides entre eux) : en v1.1.0, le minuteur
  *    repartait dans les vides et l'étape changeait au moment où l'on montait vers un titre.
  *  - v1.4.0 (Kevin) : paragraphe en fondu ligne par ligne, de haut en bas (plus de cache ni de mouvement).
+ *  - v1.5.0 : classes d'aperçu du Designer (is-preview, is-preview-next…) retirées au démarrage, avant toute mesure,
+ *    et remises au nettoyage : le canevas montre l'état de départ, le site garde la mise en page du module.
  *
  * Dépendances : GSAP + SplitText (réglages GSAP du site Webflow). Pas de ScrollTrigger, pas de Lenis.
  */
@@ -73,6 +75,12 @@
     var list = root.querySelector('[data-steps-list]'), IT = q('[data-steps-item]'), n = IT.length;
     if (!list || n < 2) return null;
     injectCSS();
+
+    // v1.5.0 : classes d'aperçu du Designer retirées avant toute mesure (remises au nettoyage)
+    var PREV = [];
+    [root].concat([].slice.call(root.querySelectorAll('[class*="is-preview"]'))).forEach(function (el) {
+      [].slice.call(el.classList).forEach(function (c) { if (c.indexOf('is-preview') === 0) { el.classList.remove(c); PREV.push([el, c]); } });
+    });
 
     var reduce = !!cond.reduce, D = reduce ? 0 : 1, E = 'power2.inOut';
     var DUR = opt('duration', 8);              // temps de lecture d'une étape = descente du trait (s)
@@ -331,6 +339,7 @@
       MI.forEach(function (m) { m.removeAttribute('aria-hidden'); });
       if (play) { play.hidden = false; play.removeAttribute('data-paused'); }
       list.style.height = ''; root.style.removeProperty('--steps-h');
+      PREV.forEach(function (p) { p[0].classList.add(p[1]); });
       if (fill) fill.style.clipPath = '';
     };
   }
