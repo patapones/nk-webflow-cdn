@@ -1,5 +1,5 @@
 /*!
- * Étapes v1.6.0 · sommaire qui se déplie (L'Art du Regard, accueil) · module NK Studio créa
+ * Étapes v1.7.0 · sommaire qui se déplie (L'Art du Regard, accueil) · module NK Studio créa
  * Fiche : 13-webflow/demo-etapes/FICHE-WEBFLOW-ETAPES.md · montage : 13-webflow/etapes-montage.md
  *
  * Ciblage par attributs data-steps-* uniquement (aucune classe). Le module :
@@ -21,6 +21,8 @@
  *    et remises au nettoyage : le canevas montre l'état de départ, le site garde la mise en page du module.
  *  - v1.6.0 (vidéo de Kevin) : après un clic sur une étape, le trait remonte (se rétracte vers le haut) au lieu de
  *    « tomber » vers le bas ; la résorption vers le bas reste pour le passage automatique (trait arrivé en bas).
+ *  - v1.7.0 : réglages par palier : data-steps-<réglage>-tablet (≤ 991 px) et -mobile (≤ 479 px) l'emportent sur
+ *    data-steps-<réglage> (ex. data-steps-closed-scale-tablet="0.72", data-steps-min-height-tablet="27.4375").
  *
  * Dépendances : GSAP + SplitText (réglages GSAP du site Webflow). Pas de ScrollTrigger, pas de Lenis.
  */
@@ -72,7 +74,12 @@
   function steps(root, cond) {
     cond = cond || {};
     function q(sel, ctx) { return [].slice.call((ctx || root).querySelectorAll(sel)); }
-    function opt(k, d) { var v = parseFloat(root.getAttribute('data-steps-' + k)); return isNaN(v) ? d : v; }
+    // v1.7.0 : la valeur du palier courant l'emporte (mobile, puis tablette, puis valeur de base)
+    function opt(k, d) {
+      var keys = (cond.mobile ? [k + '-mobile'] : []).concat(cond.tablet ? [k + '-tablet'] : [], [k]);
+      for (var j = 0; j < keys.length; j++) { var v = parseFloat(root.getAttribute('data-steps-' + keys[j])); if (!isNaN(v)) return v; }
+      return d;
+    }
 
     var list = root.querySelector('[data-steps-list]'), IT = q('[data-steps-item]'), n = IT.length;
     if (!list || n < 2) return null;
@@ -360,7 +367,8 @@
       desktop: '(min-width: 992px)', tablet: '(max-width: 991px)', mobile: '(max-width: 479px)',
       reduce: '(prefers-reduced-motion: reduce)'
     }, function (ctx) {
-      var cs = roots.map(function (root) { return steps(root, { reduce: ctx.conditions.reduce }); });
+      var c = ctx.conditions;
+      var cs = roots.map(function (root) { return steps(root, { reduce: c.reduce, tablet: c.tablet, mobile: c.mobile }); });
       return function () { cs.forEach(function (c) { if (typeof c === 'function') c(); }); };
     });
   }
