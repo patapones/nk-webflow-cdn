@@ -1,9 +1,11 @@
 /*!
- * Avis v1.1.0 · avis en diapositives avec barres de progression (L'Art du Regard, accueil) · module NK Studio créa
+ * Avis v1.2.0 · avis en diapositives avec barres de progression (L'Art du Regard, accueil) · module NK Studio créa
  * Montage : 13-webflow/avis-montage.md
  *
  * Ciblage par attributs uniquement (aucune classe) :
- *   [data-avis]            racine (data-avis-duration = secondes par avis, 9 par défaut)
+ *   [data-avis]            racine (data-avis-duration = secondes par avis, 9 par défaut ;
+ *                          data-avis-effect = « balayage » (défaut) ou « glisse » ; data-avis-transition = durée du
+ *                          changement en s, 1.4 par défaut)
  *   [data-avis-list]       liste CMS des avis (empilés dans la même case par Webflow)
  *   [data-avis-item]       élément de la liste (citation + mention)
  *   [data-avis-bar]        bouton de barre, un par avis (2e liste CMS, mêmes filtre et tri)
@@ -12,6 +14,10 @@
  *  - passe d'un avis à l'autre par un seul fondu enchaîné (v1.1.0, retour de Kevin : la v1.0.0, en 4 temps
  *    — effacement, blanc, lignes une à une, mention — était saccadée) : l'ancien s'efface en accélérant (sine.in),
  *    le nouveau apparaît en ralentissant (sine.out), même durée = même vitesse au point de bascule, aucun arrêt ;
+ *    v1.2.0 (Kevin : le fondu enchaîné « clignote », il passe par un écran vide) : BALAYAGE = un bord adouci
+ *    traverse la citation de gauche à droite, dans le sens de la barre qui se remplit ; à sa gauche le nouvel avis,
+ *    à sa droite l'ancien : jamais de vide, jamais deux textes superposés. Variante GLISSE : l'ancien part de
+ *    quelques % vers la gauche en s'effaçant, le nouveau arrive de la droite, en partie en même temps ;
  *    la barre de l'avis en cours se remplit de gauche à droite pendant la durée ;
  *  - clic sur une barre = cet avis ; glisser au doigt sur la citation = avis suivant / précédent ;
  *  - pause : souris sur la citation, clavier dans le bloc, bloc à moins de moitié à l'écran, onglet caché ;
@@ -45,7 +51,12 @@
     if (!list || !n) return null;
 
     var D = parseFloat(root.getAttribute('data-avis-duration')) || 9;
-    var FADE = 0.6;                                        // demi-fondu (s) : effacement puis apparition
+    var EFFECT = (root.getAttribute('data-avis-effect') || 'balayage').toLowerCase();
+    var W = parseFloat(root.getAttribute('data-avis-transition')) || 1.4;
+    var FEATHER = 0.25;                                    // largeur du bord adouci du balayage (part de la largeur)
+    var pending = null;                                    // termine proprement un changement interrompu
+    function mask(el, css) { el.style.webkitMaskImage = css; el.style.maskImage = css; }
+    function unmask(el) { el.style.webkitMaskImage = ''; el.style.maskImage = ''; }
     var reduce = !!cond.reduce;
     var ac = new AbortController();
     function on(el, ev, fn, o) { el.addEventListener(ev, fn, Object.assign({ signal: ac.signal }, o || {})); }
@@ -97,17 +108,36 @@
       list.setAttribute('aria-live', user ? 'polite' : 'off');
       aria(i);
       if (timer) { timer.kill(); timer = null; }
-      if (swap) swap.progress(1).kill();
+      if (swap) { swap.kill(); swap = null; }
+      if (pending) pending();
       if (reduce) {
         gsap.set(IT[prev], { autoAlpha: 0 }); gsap.set(IT[i], { autoAlpha: 1 });
         fillTo(prev, 0, 0); fillTo(i, 1, 0);
         return;
       }
-      fillTo(prev, 0, 0.6, 'sine.inOut');                 // la barre quittée se rétracte vers la gauche
-      // un seul fondu enchaîné : même durée de part et d'autre = vitesse continue au point de bascule
-      swap = gsap.timeline({ onComplete: function () { swap = null; } })
-        .to(IT[prev], { autoAlpha: 0, duration: FADE, ease: 'sine.in' })
-        .fromTo(IT[i], { autoAlpha: 0 }, { autoAlpha: 1, duration: FADE, ease: 'sine.out', immediateRender: false });
+      fillTo(prev, 0, 0.8, 'sine.inOut');                 // la barre quittée se rétracte vers la gauche
+      var a = IT[prev], b = IT[i];
+      pending = function () {
+        unmask(a); unmask(b);
+        gsap.set(a, { autoAlpha: 0, xPercent: 0 }); gsap.set(b, { autoAlpha: 1, xPercent: 0 });
+        pending = null;
+      };
+      var done = function () { swap = null; if (pending) pending(); };
+      if (EFFECT === 'glisse') {
+        swap = gsap.timeline({ onComplete: done })
+          .to(a, { autoAlpha: 0, xPercent: -4, duration: W * 0.7, ease: 'power2.inOut' }, 0)
+          .fromTo(b, { autoAlpha: 0, xPercent: 4 }, { autoAlpha: 1, xPercent: 0, duration: W * 0.7, ease: 'power2.inOut', immediateRender: false }, W * 0.3);
+      } else {
+        // balayage : bord adouci de gauche à droite ; e = bord droit du nouvel avis, s = début du dégradé (en %)
+        var o = { p: 0 };
+        var draw = function () {
+          var e = o.p * (1 + FEATHER) * 100, st = e - FEATHER * 100;
+          mask(b, 'linear-gradient(90deg, #000 ' + st + '%, transparent ' + e + '%)');
+          mask(a, 'linear-gradient(90deg, transparent ' + st + '%, #000 ' + e + '%)');
+        };
+        draw(); gsap.set(b, { autoAlpha: 1 });
+        swap = gsap.to(o, { p: 1, duration: W, ease: 'power2.inOut', onUpdate: draw, onComplete: done });
+      }
       startTimer();
     }
 
@@ -157,6 +187,7 @@
       if (io) io.disconnect();
       [timer, swap].forEach(function (t) { if (t) t.kill(); });
       gsap.killTweensOf(IT.concat(BT));
+      IT.forEach(unmask);
       gsap.set(IT, { clearProps: 'all' });
       IT.forEach(function (it) { it.removeAttribute('aria-hidden'); it.inert = false; });
       BT.forEach(function (b) { b.removeAttribute('aria-current'); b.style.removeProperty('--avis-progress'); });
