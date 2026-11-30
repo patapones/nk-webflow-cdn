@@ -1,5 +1,5 @@
 /*!
- * Avis v1.6.0 · avis en diapositives avec barres de progression (L'Art du Regard, accueil) · module NK Studio créa
+ * Avis v1.7.0 · avis en diapositives avec barres de progression (L'Art du Regard, accueil) · module NK Studio créa
  * Montage : 13-webflow/avis-montage.md
  *
  * Ciblage par attributs uniquement (aucune classe) :
@@ -23,6 +23,10 @@
  *    sur un autre avis, la barre en cours finit de se remplir (vite) jusqu'à 100 %, puis son trait sort par la droite ;
  *    seulement alors la barre choisie part de 0. En passage automatique, le trait plein sort à droite pendant que
  *    la suivante démarre. Les autres barres restent grises.
+ *  - v1.7.0 (essai demandé par Kevin) : texte LETTRE PAR LETTRE, toujours derrière le cache de chaque ligne et en
+ *    fondu : les lettres d'une ligne partent l'une après l'autre (de gauche à droite), chaque ligne commence un peu
+ *    après celle du dessus ; le nouvel avis arrive de la même façon. Ancienne animation par lignes : ?avis-texte=lignes
+ *    dans l'adresse (comparaison) ou data-avis-text="lignes" sur la racine.
  *
  * Le module : clic sur une barre = cet avis ; glisser au doigt = suivant / précédent ; pause : souris sur la
  * citation, clavier dans le bloc, bloc à moins de moitié à l'écran, onglet caché ; mouvement réduit : pas de
@@ -61,7 +65,10 @@
 
     var cur = 0, timer = null, swap = null, pending = null, alive = true;
     var hover = false, kbd = false, visible = false, hidden = document.hidden;
-    var splits = [], LINES = [];
+    var splits = [], LINES = [], CHARS = [];
+    var URLTX = null;
+    try { URLTX = new URLSearchParams(location.search).get('avis-texte'); } catch (e) {}
+    var MODE = (URLTX || root.getAttribute('data-avis-text') || 'lettres').toLowerCase();
     var TX = IT.map(function (it) {                     // citation + mention de chaque avis
       return [it.querySelector('[data-avis-quote]'), it.querySelector('figcaption')].filter(Boolean);
     });
@@ -137,10 +144,25 @@
       pending = function () {
         gsap.set(a, { autoAlpha: 0 }); gsap.set(b, { autoAlpha: 1 });
         gsap.set(LA.concat(LB), { yPercent: 0, opacity: 1 });
+        if (CHARS[prev]) gsap.set([].concat.apply([], CHARS[prev]), { yPercent: 0, opacity: 1 });
+        if (CHARS[i]) gsap.set([].concat.apply([], CHARS[i]), { yPercent: 0, opacity: 1 });
         pending = null;
       };
       var done = function () { swap = null; if (pending) pending(); };
-      if (split) {
+      if (split && MODE !== 'lignes' && CHARS[prev] && CHARS[i]) {
+        // lettre par lettre : dans chaque ligne, les lettres partent / arrivent de gauche à droite (étalées sur une
+        // durée fixe, quelle que soit la longueur de la ligne) ; chaque ligne démarre 0,12 s après celle du dessus ;
+        // le nouvel avis commence pendant la sortie : ses premières lettres arrivent là où les anciennes sont parties
+        swap = gsap.timeline({ onComplete: done });
+        CHARS[prev].forEach(function (cs, j) {
+          swap.to(cs, { yPercent: -100, opacity: 0, duration: 0.45, ease: 'power2.in', stagger: { amount: 0.5 } }, j * 0.12);
+        });
+        var CB = [].concat.apply([], CHARS[i]);
+        swap.set(CB, { yPercent: 100, opacity: 0 }, 0).set(b, { autoAlpha: 1 }, 0);
+        CHARS[i].forEach(function (cs, j) {
+          swap.to(cs, { yPercent: 0, opacity: 1, duration: 0.6, ease: 'power3.out', stagger: { amount: 0.55 } }, 0.6 + j * 0.12);
+        });
+      } else if (split) {
         // sortie : power3.in (part doucement, finit vite) ; entrée : power3.out (arrive vite, se pose doucement) ;
         // l'entrée commence avant la fin de la sortie : la vitesse se transmet d'une ligne à l'autre, sans arrêt
         swap = gsap.timeline({ onComplete: done })
@@ -165,11 +187,16 @@
           var parts = [];
           els.forEach(function (el, j) {
             splits.push(SplitText.create(el, {
-              type: 'lines', mask: 'lines', autoSplit: true,
+              type: MODE === 'lignes' ? 'lines' : 'lines,words,chars', mask: 'lines', autoSplit: true,
               onSplit: function (self) {
                 parts[j] = self.lines;
                 LINES[k] = [].concat.apply([], parts.filter(Boolean));
-              }
+                // lettres rangées par ligne (citation puis mention)
+                CHARS[k] = MODE === 'lignes' ? null : LINES[k].map(function (ln) {
+                  return [].slice.call(ln.querySelectorAll('.nk-ch'));
+                });
+              },
+              charsClass: 'nk-ch'
             }));
           });
         });
@@ -216,7 +243,7 @@
       ac.abort();
       if (io) io.disconnect();
       [timer, swap].forEach(function (t) { if (t) t.kill(); });
-      gsap.killTweensOf(IT.concat(BT, [].concat.apply([], LINES)));
+      gsap.killTweensOf(IT.concat(BT, [].concat.apply([], LINES), [].concat.apply([], CHARS.map(function (c) { return c ? [].concat.apply([], c) : []; }))));
       splits.forEach(function (s) { s.revert(); });
       gsap.set(IT, { clearProps: 'all' });
       IT.forEach(function (it) { it.removeAttribute('aria-hidden'); it.inert = false; });
