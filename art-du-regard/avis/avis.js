@@ -1,11 +1,11 @@
 /*!
- * Avis v1.2.0 · avis en diapositives avec barres de progression (L'Art du Regard, accueil) · module NK Studio créa
+ * Avis v1.3.0 · avis en diapositives avec barres de progression (L'Art du Regard, accueil) · module NK Studio créa
  * Montage : 13-webflow/avis-montage.md
  *
  * Ciblage par attributs uniquement (aucune classe) :
  *   [data-avis]            racine (data-avis-duration = secondes par avis, 9 par défaut ;
- *                          data-avis-effect = « balayage » (défaut) ou « glisse » ; data-avis-transition = durée du
- *                          changement en s, 1.4 par défaut)
+ *                          data-avis-effect = « glisse » (défaut), « monte » ou « balayage » ; pour comparer sans
+ *                          republier : ?avis-effet=monte dans l'adresse ; data-avis-transition = durée en s)
  *   [data-avis-list]       liste CMS des avis (empilés dans la même case par Webflow)
  *   [data-avis-item]       élément de la liste (citation + mention)
  *   [data-avis-bar]        bouton de barre, un par avis (2e liste CMS, mêmes filtre et tri)
@@ -18,7 +18,11 @@
  *    traverse la citation de gauche à droite, dans le sens de la barre qui se remplit ; à sa gauche le nouvel avis,
  *    à sa droite l'ancien : jamais de vide, jamais deux textes superposés. Variante GLISSE : l'ancien part de
  *    quelques % vers la gauche en s'effaçant, le nouveau arrive de la droite, en partie en même temps ;
- *    la barre de l'avis en cours se remplit de gauche à droite pendant la durée ;
+ *    v1.3.0 (Kevin : le balayage « brille », bande plus claire entre les deux bords) : GLISSE par défaut =
+ *    l'ancien glisse de 3 % vers la gauche en s'effaçant, le nouveau arrive de la droite en ralentissant et
+ *    commence avant la fin de l'effacement (aucun instant vide) ; MONTE = même geste vers le haut ;
+ *    la barre de l'avis en cours se remplit de gauche à droite pendant la durée ; v1.3.0 : une fois l'avis passé,
+ *    son trait sort par la droite (le bord gauche rejoint le bord droit) au lieu de revenir en arrière ;
  *  - clic sur une barre = cet avis ; glisser au doigt sur la citation = avis suivant / précédent ;
  *  - pause : souris sur la citation, clavier dans le bloc, bloc à moins de moitié à l'écran, onglet caché ;
  *  - mouvement réduit : pas de passage automatique, changements instantanés ;
@@ -31,7 +35,7 @@
 
   var CSS = [
     /* la barre suit une propriété animée par le module ; :where() = priorité nulle, Webflow garde la main */
-    ':where([data-avis-bar]){--avis-progress:0}',
+    ':where([data-avis-bar]){--avis-progress:0;--avis-start:0}',
     '[data-avis-list]{touch-action:pan-y}'
   ].join('\n');
 
@@ -51,8 +55,10 @@
     if (!list || !n) return null;
 
     var D = parseFloat(root.getAttribute('data-avis-duration')) || 9;
-    var EFFECT = (root.getAttribute('data-avis-effect') || 'balayage').toLowerCase();
-    var W = parseFloat(root.getAttribute('data-avis-transition')) || 1.4;
+    var URLFX = null;
+    try { URLFX = new URLSearchParams(location.search).get('avis-effet'); } catch (e) {}
+    var EFFECT = (URLFX || root.getAttribute('data-avis-effect') || 'glisse').toLowerCase();
+    var W = parseFloat(root.getAttribute('data-avis-transition')) || (EFFECT === 'balayage' ? 1.4 : 1.2);
     var FEATHER = 0.18;                                    // largeur du bord adouci du balayage (part de la largeur)
     var pending = null;                                    // termine proprement un changement interrompu
     function mask(el, css) { el.style.webkitMaskImage = css; el.style.maskImage = css; }
@@ -85,11 +91,22 @@
       return gsap.to(b, { '--avis-progress': v, duration: dur, ease: ease || 'none', overwrite: true });
     }
 
+    // v1.3.0 : le trait de l'avis quitté sort par la droite : son bord gauche (--avis-start) rejoint le bord droit
+    function leave(k) {
+      var b = BT[k]; if (!b) return;
+      gsap.killTweensOf(b);
+      gsap.timeline()
+        .to(b, { '--avis-progress': 1, duration: 0.5, ease: 'power1.in' }, 0)
+        .to(b, { '--avis-start': 1, duration: 0.9, ease: 'power2.inOut' }, 0)
+        .set(b, { '--avis-progress': 0, '--avis-start': 0 });
+    }
+
     function startTimer() {
       if (timer) timer.kill();
       timer = null;
       if (reduce || n < 2) { fillTo(cur, 1, 0); return; }
-      gsap.set(BT[cur], { '--avis-progress': 0 });
+      gsap.killTweensOf(BT[cur]);
+      gsap.set(BT[cur], { '--avis-progress': 0, '--avis-start': 0 });
       timer = gsap.to(BT[cur], {
         '--avis-progress': 1, duration: D, ease: 'none', paused: true,
         onComplete: function () { go((cur + 1) % n, false); }
@@ -115,18 +132,23 @@
         fillTo(prev, 0, 0); fillTo(i, 1, 0);
         return;
       }
-      fillTo(prev, 0, 0.8, 'sine.inOut');                 // la barre quittée se rétracte vers la gauche
+      leave(prev);
       var a = IT[prev], b = IT[i];
       pending = function () {
         unmask(a); unmask(b);
-        gsap.set(a, { autoAlpha: 0, xPercent: 0 }); gsap.set(b, { autoAlpha: 1, xPercent: 0 });
+        gsap.set(a, { autoAlpha: 0, xPercent: 0, yPercent: 0 }); gsap.set(b, { autoAlpha: 1, xPercent: 0, yPercent: 0 });
         pending = null;
       };
       var done = function () { swap = null; if (pending) pending(); };
-      if (EFFECT === 'glisse') {
+      if (EFFECT === 'glisse' || EFFECT === 'monte') {
+        // l'ancien s'efface en partant (power2.in), le nouveau arrive en ralentissant (power3.out) et commence
+        // quand l'ancien est encore à moitié visible : pas d'instant vide, le mouvement ne s'arrête jamais
+        var k = EFFECT === 'monte' ? 'yPercent' : 'xPercent', d = EFFECT === 'monte' ? 6 : 3;
+        var out = {}, from = {}, to = {};
+        out[k] = -d; from[k] = d; to[k] = 0;
         swap = gsap.timeline({ onComplete: done })
-          .to(a, { autoAlpha: 0, xPercent: -4, duration: W * 0.7, ease: 'power2.inOut' }, 0)
-          .fromTo(b, { autoAlpha: 0, xPercent: 4 }, { autoAlpha: 1, xPercent: 0, duration: W * 0.7, ease: 'power2.inOut', immediateRender: false }, W * 0.3);
+          .to(a, Object.assign({ autoAlpha: 0, duration: W * 0.55, ease: 'power2.in' }, out), 0)
+          .fromTo(b, Object.assign({ autoAlpha: 0 }, from), Object.assign({ autoAlpha: 1, duration: W * 0.8, ease: 'power3.out', immediateRender: false }, to), W * 0.35);
       } else {
         // balayage : deux bords adoucis qui se suivent de gauche à droite, sans se chevaucher : l'ancien avis
         // s'efface sur [e − F, e], le nouveau apparaît juste derrière sur [e − 2F, e − F] (jamais deux textes l'un sur l'autre)
@@ -191,7 +213,7 @@
       IT.forEach(unmask);
       gsap.set(IT, { clearProps: 'all' });
       IT.forEach(function (it) { it.removeAttribute('aria-hidden'); it.inert = false; });
-      BT.forEach(function (b) { b.removeAttribute('aria-current'); b.style.removeProperty('--avis-progress'); });
+      BT.forEach(function (b) { b.removeAttribute('aria-current'); b.style.removeProperty('--avis-progress'); b.style.removeProperty('--avis-start'); });
       BI.forEach(function (li) { li.style.color = ''; });
       list.removeAttribute('aria-live');
     };
