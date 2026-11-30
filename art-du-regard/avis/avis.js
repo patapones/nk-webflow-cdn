@@ -1,5 +1,5 @@
 /*!
- * Avis v1.7.0 · avis en diapositives avec barres de progression (L'Art du Regard, accueil) · module NK Studio créa
+ * Avis v1.8.0 · avis en diapositives avec barres de progression (L'Art du Regard, accueil) · module NK Studio créa
  * Montage : 13-webflow/avis-montage.md
  *
  * Ciblage par attributs uniquement (aucune classe) :
@@ -27,6 +27,8 @@
  *    fondu : les lettres d'une ligne partent l'une après l'autre (de gauche à droite), chaque ligne commence un peu
  *    après celle du dessus ; le nouvel avis arrive de la même façon. Ancienne animation par lignes : ?avis-texte=lignes
  *    dans l'adresse (comparaison) ou data-avis-text="lignes" sur la racine.
+ *  - v1.8.0 (Kevin : « trop lent ») : lettre par lettre resserré, ≈ 1,2 s au lieu de 1,8 ; réglage de vitesse
+ *    data-avis-speed sur la racine ou ?avis-vitesse=1.3 dans l'adresse (1 = normal, plus grand = plus rapide).
  *
  * Le module : clic sur une barre = cet avis ; glisser au doigt = suivant / précédent ; pause : souris sur la
  * citation, clavier dans le bloc, bloc à moins de moitié à l'écran, onglet caché ; mouvement réduit : pas de
@@ -69,6 +71,9 @@
     var URLTX = null;
     try { URLTX = new URLSearchParams(location.search).get('avis-texte'); } catch (e) {}
     var MODE = (URLTX || root.getAttribute('data-avis-text') || 'lettres').toLowerCase();
+    var URLSP = null;
+    try { URLSP = parseFloat(new URLSearchParams(location.search).get('avis-vitesse')); } catch (e) {}
+    var SPEED = URLSP > 0 ? URLSP : (parseFloat(root.getAttribute('data-avis-speed')) || 1);
     var TX = IT.map(function (it) {                     // citation + mention de chaque avis
       return [it.querySelector('[data-avis-quote]'), it.querySelector('figcaption')].filter(Boolean);
     });
@@ -151,17 +156,18 @@
       var done = function () { swap = null; if (pending) pending(); };
       if (split && MODE !== 'lignes' && CHARS[prev] && CHARS[i]) {
         // lettre par lettre : dans chaque ligne, les lettres partent / arrivent de gauche à droite (étalées sur une
-        // durée fixe, quelle que soit la longueur de la ligne) ; chaque ligne démarre 0,12 s après celle du dessus ;
+        // durée fixe, quelle que soit la longueur de la ligne) ; chaque ligne démarre 0,07 s après celle du dessus ;
         // le nouvel avis commence pendant la sortie : ses premières lettres arrivent là où les anciennes sont parties
         swap = gsap.timeline({ onComplete: done });
         CHARS[prev].forEach(function (cs, j) {
-          swap.to(cs, { yPercent: -100, opacity: 0, duration: 0.45, ease: 'power2.in', stagger: { amount: 0.5 } }, j * 0.12);
+          swap.to(cs, { yPercent: -100, opacity: 0, duration: 0.35, ease: 'power2.in', stagger: { amount: 0.3 } }, j * 0.07);
         });
         var CB = [].concat.apply([], CHARS[i]);
         swap.set(CB, { yPercent: 100, opacity: 0 }, 0).set(b, { autoAlpha: 1 }, 0);
         CHARS[i].forEach(function (cs, j) {
-          swap.to(cs, { yPercent: 0, opacity: 1, duration: 0.6, ease: 'power3.out', stagger: { amount: 0.55 } }, 0.6 + j * 0.12);
+          swap.to(cs, { yPercent: 0, opacity: 1, duration: 0.5, ease: 'power3.out', stagger: { amount: 0.35 } }, 0.32 + j * 0.07);
         });
+        swap.timeScale(SPEED);
       } else if (split) {
         // sortie : power3.in (part doucement, finit vite) ; entrée : power3.out (arrive vite, se pose doucement) ;
         // l'entrée commence avant la fin de la sortie : la vitesse se transmet d'une ligne à l'autre, sans arrêt
