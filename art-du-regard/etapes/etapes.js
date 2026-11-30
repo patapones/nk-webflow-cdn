@@ -1,5 +1,5 @@
 /*!
- * Étapes v1.2.0 · sommaire qui se déplie (L'Art du Regard, accueil) · module NK Studio créa
+ * Étapes v1.3.0 · sommaire qui se déplie (L'Art du Regard, accueil) · module NK Studio créa
  * Fiche : 13-webflow/demo-etapes/FICHE-WEBFLOW-ETAPES.md · montage : 13-webflow/etapes-montage.md
  *
  * Ciblage par attributs data-steps-* uniquement (aucune classe). Le module :
@@ -14,6 +14,8 @@
  *  - v1.2.0 (retours de Kevin) : paragraphe sans flou, lignes qui montent derrière un cache (SplitText mask) ;
  *    grand numéro de l'étape ouverte = son propre chiffre (plus de roulement depuis l'étape précédente),
  *    il monte toujours par le bas, celui qui se ferme part vers le haut ; le petit numéro vertical garde le roulement.
+ *  - v1.3.0 : pause au survol de toute la zone du sommaire (titres, textes et vides entre eux) : en v1.1.0, le minuteur
+ *    repartait dans les vides et l'étape changeait au moment où l'on montait vers un titre.
  *
  * Dépendances : GSAP + SplitText (réglages GSAP du site Webflow). Pas de ScrollTrigger, pas de Lenis.
  */
@@ -309,10 +311,9 @@
       // le minuteur ne tourne que si le sommaire est à moitié visible ; pause au survol du texte (souris) et au clavier
       io = new IntersectionObserver(function (e) { visible = e[0].isIntersecting; sync(); }, { threshold: 0.5 });
       io.observe(list);
-      // v1.1.0 : survol = titres ou paragraphe de l'étape ouverte, pas toute la section
-      function onText(el) { return !!(el && el.closest && list.contains(el) && el.closest('[data-steps-title],[data-steps-body]')); }
-      on(list, 'pointerover', function (e) { if (e.pointerType === 'mouse') { hover = onText(e.target); sync(); } });
-      on(list, 'pointerout', function (e) { if (e.pointerType === 'mouse') { hover = onText(e.relatedTarget); sync(); } });
+      // v1.3.0 : survol = toute la zone du sommaire (titres, textes et vides entre eux), pas la photo ni l'en-tête
+      on(list, 'pointerenter', function (e) { if (e.pointerType === 'mouse') { hover = true; sync(); } });
+      on(list, 'pointerleave', function (e) { if (e.pointerType === 'mouse') { hover = false; sync(); } });
       on(root, 'focusin', function (e) { if (e.target.matches(':focus-visible')) { kbd = true; sync(); } });
       on(root, 'focusout', function (e) { if (!root.contains(e.relatedTarget)) { kbd = false; sync(); } });
       startGrow();
