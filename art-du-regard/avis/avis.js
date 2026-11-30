@@ -1,5 +1,5 @@
 /*!
- * Avis v1.5.0 · avis en diapositives avec barres de progression (L'Art du Regard, accueil) · module NK Studio créa
+ * Avis v1.6.0 · avis en diapositives avec barres de progression (L'Art du Regard, accueil) · module NK Studio créa
  * Montage : 13-webflow/avis-montage.md
  *
  * Ciblage par attributs uniquement (aucune classe) :
@@ -19,6 +19,10 @@
  *    barres suivantes vides ; un trait qu'on vide sort toujours par la droite (son bord gauche rejoint le droit),
  *    un trait qu'on remplit part toujours de la gauche ; retour au 1er avis = les traits pleins sortent à droite.
  *  - v1.5.0 (Kevin) : les lignes apparaissent et disparaissent aussi en fondu, pendant leur montée derrière le cache.
+ *  - v1.6.0 (vidéo de Kevin) : fin des barres « stories ». Seule la barre de l'avis affiché est active. Au clic
+ *    sur un autre avis, la barre en cours finit de se remplir (vite) jusqu'à 100 %, puis son trait sort par la droite ;
+ *    seulement alors la barre choisie part de 0. En passage automatique, le trait plein sort à droite pendant que
+ *    la suivante démarre. Les autres barres restent grises.
  *
  * Le module : clic sur une barre = cet avis ; glisser au doigt = suivant / précédent ; pause : souris sur la
  * citation, clavier dans le bloc, bloc à moins de moitié à l'écran, onglet caché ; mouvement réduit : pas de
@@ -78,50 +82,33 @@
 
     function lines(k) { return (LINES[k] && LINES[k].length) ? LINES[k] : TX[k]; }
 
-    /* ---------- barres façon « stories » ---------- */
+    /* ---------- barres : une seule active, celle de l'avis affiché ---------- */
+    var FINISH = 0.6;                                      // fin de remplissage rapide après un clic (s, pour une barre vide)
     function val(b, p) { return parseFloat(gsap.getProperty(b, p)) || 0; }
-    function filled(b) { return val(b, '--avis-progress') - val(b, '--avis-start') > 0.001; }
-    function full(b) { return val(b, '--avis-start') < 0.001 && val(b, '--avis-progress') > 0.999; }
 
-    // vider : le trait sort par la droite (il finit de se remplir, son bord gauche rejoint le bord droit)
-    function drain(b, tl, at) {
-      tl.to(b, { '--avis-progress': 1, duration: 0.45, ease: 'power1.in' }, at)
-        .to(b, { '--avis-start': 1, duration: 0.8, ease: 'power2.inOut' }, at)
-        .set(b, { '--avis-progress': 0, '--avis-start': 0 }, at + 0.8);
-    }
-    // remplir vite (avis passés d'un coup après un clic), toujours depuis la gauche
-    function fillUp(b, tl, at) {
-      tl.set(b, { '--avis-start': 0 }, at)
-        .to(b, { '--avis-progress': 1, duration: 0.6, ease: 'power2.out' }, at);
-    }
-
-    // met les barres autres que la barre en cours dans l'état « stories » (pleines avant, vides après)
-    function others(i, instant) {
-      var tl = gsap.timeline(), lead = 0, trail = 0;
-      BT.forEach(function (b, k) {
-        if (k === i) return;
-        gsap.killTweensOf(b);
-        if (instant) { gsap.set(b, { '--avis-start': 0, '--avis-progress': k < i ? 1 : 0 }); return; }
-        if (k < i && !full(b)) {
-          if (val(b, '--avis-start') > 0.001) gsap.set(b, { '--avis-start': 0, '--avis-progress': 0 });
-          fillUp(b, tl, 0.06 * lead++);
-        }
-        if (k > i && filled(b)) drain(b, tl, 0.06 * trail++);
-      });
-      return tl;
+    // la barre quittée finit de se remplir jusqu'à 100 %, puis son trait sort par la droite
+    // (son bord gauche rejoint le bord droit) ; renvoie le temps qu'il lui faut pour arriver à 100 %
+    function leave(k) {
+      var b = BT[k]; if (!b) return 0;
+      gsap.killTweensOf(b);
+      var left = 1 - val(b, '--avis-progress'), t = left > 0.001 ? Math.max(0.25, FINISH * left) : 0;
+      gsap.timeline()
+        .to(b, { '--avis-progress': 1, duration: t, ease: 'power1.in' }, 0)
+        .to(b, { '--avis-start': 1, duration: 0.6, ease: 'power2.inOut' }, t)
+        .set(b, { '--avis-progress': 0, '--avis-start': 0 });
+      return t;
     }
 
-    // barre en cours : si elle était pleine (retour en arrière), son trait sort d'abord à droite, puis 0 → 100 %
-    function startTimer() {
+    // barre de l'avis affiché : 0 → 100 % pendant la durée, après le délai éventuel (fin de la barre quittée)
+    function startTimer(delay) {
       if (timer) timer.kill();
       timer = null;
       var b = BT[cur]; if (!b) return;
       gsap.killTweensOf(b);
-      if (reduce || n < 2) { gsap.set(b, { '--avis-start': 0, '--avis-progress': 1 }); return; }
-      var was = filled(b);
-      timer = gsap.timeline({ paused: true, onComplete: function () { go((cur + 1) % n, false); } });
-      if (was) drain(b, timer, 0); else timer.set(b, { '--avis-start': 0, '--avis-progress': 0 }, 0);
-      timer.to(b, { '--avis-progress': 1, duration: D, ease: 'none' }, was ? 0.8 : 0);
+      gsap.set(b, { '--avis-start': 0, '--avis-progress': 0 });
+      if (reduce || n < 2) { gsap.set(b, { '--avis-progress': 1 }); return; }
+      timer = gsap.timeline({ paused: true, onComplete: function () { go((cur + 1) % n, false); } })
+        .to(b, { '--avis-progress': 1, duration: D, ease: 'none' }, delay || 0);
       sync();
     }
 
@@ -142,10 +129,10 @@
       var a = IT[prev], b = IT[i];
       if (reduce) {
         gsap.set(a, { autoAlpha: 0 }); gsap.set(b, { autoAlpha: 1 });
-        others(i, true); gsap.set(BT[i], { '--avis-start': 0, '--avis-progress': 1 });
+        BT.forEach(function (bb, k) { gsap.killTweensOf(bb); gsap.set(bb, { '--avis-start': 0, '--avis-progress': k === i ? 1 : 0 }); });
         return;
       }
-      others(i, false);
+      var wait = leave(prev);
       var LA = lines(prev), LB = lines(i), split = !!(LINES[prev] && LINES[i]);
       pending = function () {
         gsap.set(a, { autoAlpha: 0 }); gsap.set(b, { autoAlpha: 1 });
@@ -167,7 +154,7 @@
           .to(a, { autoAlpha: 0, duration: 0.5, ease: 'power2.in' }, 0)
           .fromTo(b, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.8, ease: 'power2.out', immediateRender: false }, 0.3);
       }
-      startTimer();
+      startTimer(wait);
     }
 
     /* ---------- démarrage, une fois les polices chargées (découpe en lignes) ---------- */
