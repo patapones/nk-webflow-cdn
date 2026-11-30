@@ -1,5 +1,5 @@
 /*!
- * Étapes v1.1.0 · sommaire qui se déplie (L'Art du Regard, accueil) · module NK Studio créa
+ * Étapes v1.2.0 · sommaire qui se déplie (L'Art du Regard, accueil) · module NK Studio créa
  * Fiche : 13-webflow/demo-etapes/FICHE-WEBFLOW-ETAPES.md · montage : 13-webflow/etapes-montage.md
  *
  * Ciblage par attributs data-steps-* uniquement (aucune classe). Le module :
@@ -11,6 +11,9 @@
  *  - bouton Pause facultatif ([data-steps-play]) : absent de l'accueil pour le moment (décision du 30/11).
  *  - v1.1.0 : pause au survol limitée au texte (titres et paragraphe de l'étape ouverte), plus sur toute la section :
  *    le curseur se trouvait presque toujours sur la section en arrivant, et le minuteur restait en pause.
+ *  - v1.2.0 (retours de Kevin) : paragraphe sans flou, lignes qui montent derrière un cache (SplitText mask) ;
+ *    grand numéro de l'étape ouverte = son propre chiffre (plus de roulement depuis l'étape précédente),
+ *    il monte toujours par le bas, celui qui se ferme part vers le haut ; le petit numéro vertical garde le roulement.
  *
  * Dépendances : GSAP + SplitText (réglages GSAP du site Webflow). Pas de ScrollTrigger, pas de Lenis.
  */
@@ -170,19 +173,28 @@
         to(TT[k], { scale: open ? 1 : SC, color: open ? INK : GRAY });
         var c = NUM[k];
         if (c) {
+          // v1.2.0 : chaque grand numéro garde son chiffre ; il entre toujours par le bas, l'ancien sort par le haut
+          roll(c, undefined, k);
           [c.z, c.dg].forEach(function (el, j) {
-            to(el, open
-              ? { yPercent: 0, duration: d * 0.7, delay: d * (0.35 + 0.1 * j), ease: 'power3.out' }
-              : { yPercent: k < i ? -105 : 105, duration: d * 0.4, delay: d * 0.04 * j, ease: 'power2.in' });
+            if (open) {
+              if (!d) gsap.set(el, { yPercent: 0, overwrite: true });
+              else gsap.fromTo(el, { yPercent: 105 }, { yPercent: 0, duration: d * 0.7, delay: d * (0.35 + 0.08 * j), ease: 'power3.out', overwrite: true });
+            } else if (k === prev && d) {
+              gsap.to(el, { yPercent: -105, duration: d * 0.4, delay: d * 0.04 * j, ease: 'power2.in', overwrite: true });
+            } else gsap.set(el, { yPercent: 105, overwrite: true });
           });
-          if (open) roll(c, prev, i, fwd, d * 0.8, d * 0.6);
         }
-        var L = LINES[k].length ? LINES[k] : [BD[k]];
-        if (open) gsap.fromTo(L, { autoAlpha: 0, y: 8, filter: 'blur(6px)' },
-          { autoAlpha: 1, y: 0, filter: 'blur(0px)', duration: instant ? 0 : 0.8, ease: 'power1.out',
-            stagger: instant ? 0 : 0.08, delay: instant ? 0 : d * 0.5, overwrite: true, immediateRender: false });
-        else gsap.to(L, { autoAlpha: 0, y: -4, filter: 'blur(4px)', duration: instant ? 0 : 0.35, ease: 'power1.in',
-          stagger: instant ? 0 : 0.03, overwrite: true });
+        // v1.2.0 : sans flou ; avec SplitText, les lignes montent derrière un cache (mask) ; sinon simple fondu
+        var masked = LINES[k].length > 0, L = masked ? LINES[k] : [BD[k]];
+        if (open) {
+          if (masked) gsap.fromTo(L, { yPercent: 100 }, { yPercent: 0, duration: instant ? 0 : 0.9, ease: 'power3.out',
+            stagger: instant ? 0 : 0.08, delay: instant ? 0 : d * 0.45, overwrite: true, immediateRender: !!instant });
+          else gsap.fromTo(L, { autoAlpha: 0 }, { autoAlpha: 1, duration: instant ? 0 : 0.6, ease: 'power1.out',
+            delay: instant ? 0 : d * 0.45, overwrite: true, immediateRender: !!instant });
+        } else {
+          if (masked) gsap.to(L, { yPercent: -100, duration: instant ? 0 : 0.4, ease: 'power2.in', stagger: instant ? 0 : 0.03, overwrite: true });
+          else gsap.to(L, { autoAlpha: 0, duration: instant ? 0 : 0.3, ease: 'power1.in', overwrite: true });
+        }
       });
 
       S.forEach(function (s, k) {
@@ -259,7 +271,7 @@
         if (!window.SplitText) return;
         var p = b.querySelector('p') || b;
         splits.push(SplitText.create(p, {
-          type: 'lines', autoSplit: true,
+          type: 'lines', mask: 'lines', autoSplit: true,
           onSplit: function (self) { LINES[k] = self.lines; if (started) { measure(); go(cur, true); } }
         }));
       });
