@@ -53,7 +53,7 @@
     var D = parseFloat(root.getAttribute('data-avis-duration')) || 9;
     var EFFECT = (root.getAttribute('data-avis-effect') || 'balayage').toLowerCase();
     var W = parseFloat(root.getAttribute('data-avis-transition')) || 1.4;
-    var FEATHER = 0.25;                                    // largeur du bord adouci du balayage (part de la largeur)
+    var FEATHER = 0.18;                                    // largeur du bord adouci du balayage (part de la largeur)
     var pending = null;                                    // termine proprement un changement interrompu
     function mask(el, css) { el.style.webkitMaskImage = css; el.style.maskImage = css; }
     function unmask(el) { el.style.webkitMaskImage = ''; el.style.maskImage = ''; }
@@ -128,12 +128,13 @@
           .to(a, { autoAlpha: 0, xPercent: -4, duration: W * 0.7, ease: 'power2.inOut' }, 0)
           .fromTo(b, { autoAlpha: 0, xPercent: 4 }, { autoAlpha: 1, xPercent: 0, duration: W * 0.7, ease: 'power2.inOut', immediateRender: false }, W * 0.3);
       } else {
-        // balayage : bord adouci de gauche à droite ; e = bord droit du nouvel avis, s = début du dégradé (en %)
-        var o = { p: 0 };
+        // balayage : deux bords adoucis qui se suivent de gauche à droite, sans se chevaucher : l'ancien avis
+        // s'efface sur [e − F, e], le nouveau apparaît juste derrière sur [e − 2F, e − F] (jamais deux textes l'un sur l'autre)
+        var o = { p: 0 }, F = FEATHER * 100;
         var draw = function () {
-          var e = o.p * (1 + FEATHER) * 100, st = e - FEATHER * 100;
-          mask(b, 'linear-gradient(90deg, #000 ' + st + '%, transparent ' + e + '%)');
-          mask(a, 'linear-gradient(90deg, transparent ' + st + '%, #000 ' + e + '%)');
+          var e = o.p * (100 + 2 * F);
+          mask(a, 'linear-gradient(90deg, transparent ' + (e - F) + '%, #000 ' + e + '%)');
+          mask(b, 'linear-gradient(90deg, #000 ' + (e - 2 * F) + '%, transparent ' + (e - F) + '%)');
         };
         draw(); gsap.set(b, { autoAlpha: 1 });
         swap = gsap.to(o, { p: 1, duration: W, ease: 'power2.inOut', onUpdate: draw, onComplete: done });
