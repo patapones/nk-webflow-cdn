@@ -1,5 +1,5 @@
 /*!
- * PrestationsTarifs v1.2.1 (03/12/2026) · section tarifs de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * PrestationsTarifs v1.3.0 (03/12/2026) · section tarifs de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (§31, §39).
  *
  * v1.2.0 (§39) : navigation entre les familles.
@@ -15,6 +15,7 @@
  * - CSS injecté (impossible dans le Style panel, états de <html> posés par le module MenuMobile) : le bouton descend
  *   avec la barre du menu quand elle se cache (is-bar-idle), il disparaît quand le menu est ouvert (mnav-open).
  * Mouvement réduit : défilement immédiat, sans transition.
+ * v1.3.0 (Kevin, 03/12) : en mobile (≤ 479 px), liste complète, sans bouton « Voir les X autres prestations ».
  * v1.2.1 : clic arrêté avant le défilement d'ancre intégré de Webflow (webflow.js, délégué sur document), qui
  *   passait après le nôtre et n'ôtait que la hauteur de l'en-tête (famille arrivée sous la barre desktop).
  *
@@ -42,6 +43,7 @@
 
   var LIMIT = 4;
   var DUR = 600;
+  var mobile = W.matchMedia ? W.matchMedia('(max-width: 479px)') : null; /* palier tiny de Webflow */
   var reduce = W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var ease = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }; /* easeInOutCubic */
 
@@ -63,11 +65,32 @@
     var icon = btn.querySelector('.tarifs__more-icon');
     var open = false, busy = false;
 
-    extra.forEach(function (el) { el.hidden = true; });
     btn.setAttribute('aria-controls', list.id);
-    btn.setAttribute('aria-expanded', 'false');
-    text.textContent = label(extra.length);
-    btn.classList.add('is-ready');
+
+    /* v1.3.0 : en mobile (≤ 479 px, liste pleine largeur), toutes les prestations restent visibles et le bouton est caché ;
+       au-delà (Mobile L, tablette, desktop), 4 prestations + bouton. Suivi du passage d'un palier à l'autre. */
+    function applyMode() {
+      if (busy) { finish(); }
+      if (mobile && mobile.matches) {
+        open = false;
+        extra.forEach(function (el) { el.hidden = false; });
+        btn.classList.remove('is-ready');
+        btn.setAttribute('aria-expanded', 'true');
+        if (icon) icon.style.transform = '';
+      } else {
+        open = false;
+        extra.forEach(function (el) { el.hidden = true; });
+        btn.setAttribute('aria-expanded', 'false');
+        text.textContent = label(extra.length);
+        if (icon) icon.style.transform = '';
+        btn.classList.add('is-ready');
+      }
+    }
+    applyMode();
+    if (mobile) {
+      if (mobile.addEventListener) mobile.addEventListener('change', applyMode);
+      else if (mobile.addListener) mobile.addListener(applyMode);
+    }
 
     function finish() {
       wrap.style.height = '';
