@@ -116,7 +116,7 @@
       birthGap = LIFE * 0.7 / inFlight;                     // écart minimal entre deux départs (s)   // moins de photos à la fois (Kevin, 02/12)
       GAP = 2.5 * rem;                                      // espace souhaité entre deux photos
       fadeDist = Math.min(vw, vh) * 0.16;
-      fadeTxt = 4 * rem;
+      fadeTxt = 1.5 * rem;
       if (ttlEl) {                                           // point de fuite = centre du titre (effet tunnel)
         var hb = ttlEl.getBoundingClientRect(), m = 0.75 * rem;
         tcx = (hb.left + hb.right) / 2 - r.left - vw / 2; tcy = (hb.top + hb.bottom) / 2 - r.top - vh / 2;
@@ -126,7 +126,7 @@
       zones = [];                                            // zones à garder dégagées : paragraphe, « Faire défiler »
       [txtEl, scrEl].forEach(function (z) {
         if (!z) return;
-        var b = z.getBoundingClientRect(), pad = 1.5 * rem;
+        var b = z.getBoundingClientRect(), pad = 1 * rem;
         if (!b.width) return;
         zones.push({ l: b.left - r.left - vw / 2 - pad, r: b.right - r.left - vw / 2 + pad,
                      t: b.top - r.top - vh / 2 - pad, b: b.bottom - r.top - vh / 2 + pad });
