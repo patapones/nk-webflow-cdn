@@ -87,6 +87,8 @@
     var vw, vh, base, inFlight, fadeDist, zone, fadeTxt, GAP, vpx = 0, vpy = 0, tbx = 0, tby = 0;
     var ttlEl = root.querySelector('[data-envol-heading]');
     var txtEl = root.querySelector('[data-envol-text]');
+    var scrEl = root.querySelector('[data-envol-scroll]');
+    var zones = [];
     function measure() {
       var r = root.getBoundingClientRect();
       vw = r.width; vh = r.height;
@@ -102,12 +104,15 @@
         vpx = (hb.left + hb.right) / 2 - r.left - vw / 2; vpy = (hb.top + hb.bottom) / 2 - r.top - vh / 2;
         tbx = hb.width / 2 + m; tby = hb.height / 2 + m;     // cadre autour du titre : les photos naissent au-delà
       }
-      zone = null;
-      if (txtEl) {                                           // zone du paragraphe, depuis le centre du héros
-        var b = txtEl.getBoundingClientRect(), pad = 1.5 * rem;
-        zone = { l: b.left - r.left - vw / 2 - pad, r: b.right - r.left - vw / 2 + pad,
-                t: b.top - r.top - vh / 2 - pad, b: b.bottom - r.top - vh / 2 + pad };
-      }
+      zones = [];                                            // zones à garder dégagées : paragraphe, « Faire défiler »
+      [txtEl, scrEl].forEach(function (z) {
+        if (!z) return;
+        var b = z.getBoundingClientRect(), pad = 1.5 * rem;
+        if (!b.width) return;
+        zones.push({ l: b.left - r.left - vw / 2 - pad, r: b.right - r.left - vw / 2 + pad,
+                     t: b.top - r.top - vh / 2 - pad, b: b.bottom - r.top - vh / 2 + pad });
+      });
+      zone = zones[0] || null;
     }
     measure();
 
@@ -146,7 +151,7 @@
       var seen = 0;
       for (var q = 0.2; q <= 0.81; q += 0.1) {
         var c = proj(nx, ny, w, h, Math.max(q, s.t), r0);
-        var inZone = zone && c.r > zone.l - fadeTxt && c.l < zone.r + fadeTxt && c.b > zone.t - fadeTxt && c.t < zone.b + fadeTxt;
+        var inZone = zones.some(function (zz) { return c.r > zz.l - fadeTxt && c.l < zz.r + fadeTxt && c.b > zz.t - fadeTxt && c.t < zz.b + fadeTxt; });
         if (inZone) score += 2;
         else if (c.in) seen++;
       }
@@ -226,9 +231,10 @@
       var fout = clamp((edge + fadeDist * 0.35) / fadeDist, 0, 1);
       var el = s.el;
       var ftx = 1;
-      if (zone) {                                             // s'efface en approchant du paragraphe
-        var gap = Math.max(zone.l - (x + hw), (x - hw) - zone.r, zone.t - (y + hh), (y - hh) - zone.b);
-        ftx = clamp(gap / fadeTxt, 0, 1);
+      for (var zi = 0; zi < zones.length; zi++) {           // s'efface en approchant du paragraphe ou de « Faire défiler »
+        var zz = zones[zi];
+        var gap = Math.max(zz.l - (x + hw), (x - hw) - zz.r, zz.t - (y + hh), (y - hh) - zz.b);
+        ftx = Math.min(ftx, clamp(gap / fadeTxt, 0, 1));
       }
       var fend = clamp((1 - s.t) / 0.1, 0, 1);              // fin du voyage : toujours en fondu
       var target = (el.complete && el.naturalWidth) ? Math.min(fin, fout, ftx, fend) : 0;   // jamais une image pas encore chargée
