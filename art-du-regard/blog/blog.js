@@ -1,5 +1,5 @@
 /*!
- * Blog v1.7.0 · cartes « Comprendre avant de choisir » (L'Art du Regard, accueil) · module NK Studio créa
+ * Blog v1.8.0 · cartes « Comprendre avant de choisir » (L'Art du Regard, accueil) · module NK Studio créa
  * Montage : 13-webflow/blog-montage.md · fiche : 13-webflow/demo-blog/FICHE-WEBFLOW-BLOG.md · animation validée par Kevin le 07/11/2026
  *
  * Ciblage par attributs data-blog-* uniquement (aucune classe). Au survol d'une carte (souris) ou au focus clavier :
@@ -31,7 +31,11 @@
  * v1.7.0 (01/12, Kevin, réf. Codrops « ThumbHoverSVGFilter », sans la déformation de l'image) : le volet est un
  * bloc qui GLISSE depuis le bas de la carte (translate 100 % → 0, 0,7 s, power2.out) avec son contenu ; à la sortie
  * il redescend par le même chemin (0,7 s, power2.in = la même courbe jouée à l'envers). Plus de découpe (clip-path).
- * Dépendances : GSAP + SplitText (réglages GSAP du site).
+ * v1.8.0 (01/12, Kevin : « pas le même timing ») : copie fidèle de la timeline de la démo Codrops (mesurée image par
+ * image) : une seule timeline (défauts 0,7 s, power2.out) jouée à l'entrée et rejouée à l'envers à la sortie :
+ * volet 100 % → 0 ; à 0 s l'extrait monte de 100 px en fondu, à 0,1 s le lien fait de même ; photo 1 → 1,06.
+ * L'extrait bouge d'un bloc (plus de découpage en lignes). Retour pendant la sortie : la timeline repart en avant.
+ * Dépendances : GSAP (SplitText n'est plus nécessaire pour ce module).
  */
 (function () {
   'use strict';
@@ -117,56 +121,27 @@
         roll.to([A[k], B[k]], v, k * .04);
       }
 
-      // autoSplit : les lignes sont recalculées si la carte change de largeur ou si la police arrive après coup
-      var open = false, lines = [];
-      var split = ex ? SplitText.create(ex, { type: 'lines', autoSplit: true,
-        onSplit: function (self) { gsap.killTweensOf(lines); lines = self.lines; gsap.set(lines, { autoAlpha: open ? 1 : 0 }); } }) : null;
-      // « Poursuivre la lecture » : simple fondu avec un léger glissement (comme avant la v1.5)
-      var goIcon = null;
-      if (go) gsap.set(go, { autoAlpha: 0, y: 8 });
-      function goIn(delay, fast) {
-        if (!go) return;
-        tw.push(gsap.to(go, { autoAlpha: 1, y: 0, duration: fast ? .4 : .7, ease: 'sine.out', delay: delay }));
-      }
-      if (panel) gsap.set(panel, { y: 0, yPercent: 100, clipPath: 'none' });
-      var all = [panel, img, go].filter(Boolean);
+      // timeline unique, copie de la démo Codrops « ThumbHoverSVGFilter » (sans le filtre de l'image) :
+      // jouée à l'entrée, rejouée à l'envers à la sortie ; un retour pendant la sortie la fait simplement repartir en avant
+      var open = false, tLeave = null;
+      gsap.set(panel, { y: 0, yPercent: 100, clipPath: 'none' });
+      var texts = [ex, go].filter(Boolean);
+      gsap.set(texts, { y: 100, opacity: 0 });
+      var tl = gsap.timeline({ paused: true, defaults: { duration: .7, ease: 'power2' } })
+        .to(panel, { yPercent: 0 }, 0)
+        .to(texts, { y: 0, opacity: 1, stagger: .1 }, 0);
+      if (img) tl.to(img, { scale: 1.06 }, 0);
+      var all = [panel, img].concat(texts).filter(Boolean);
 
-      // chaque animation est gardée et arrêtée nommément : killTweensOf ne coupait pas une entrée encore en attente
-      // (délai de 0,3 s), qui finissait de monter après une sortie rapide (vidéo de Kevin, 01/12)
-      var tw = [], tLeave = null, closed = true;   // closed : volet entièrement refermé (fin de la sortie)
-      function stopAll() { tw.forEach(function (t) { t.kill(); }); tw = []; }
       function enter() {
         if (tLeave) { clearTimeout(tLeave); tLeave = null; }
         if (open) return; open = true; it.setAttribute('data-blog-open', '');
         if (!roll.isActive()) roll.restart();
-        stopAll();
-        if (!closed) {
-          // retour pendant la disparition : on repart à l'envers depuis l'état en cours, sans attente
-          tw.push(gsap.to(panel, { yPercent: 0, duration: .6, ease: 'power2.out' }));
-          if (img) tw.push(gsap.to(img, { scale: 1.06, duration: 1, ease: SOFT }));
-          if (lines.length) tw.push(gsap.to(lines, { autoAlpha: 1, duration: .5, ease: 'power1.out', stagger: .04 }));
-          goIn(0, true);
-          return;
-        }
-        closed = false;
-        // entrée complète depuis un volet fermé : volet, puis lignes en fondu pur, puis le lien qui roule
-        gsap.set(lines, { autoAlpha: 0 });
-        tw.push(gsap.to(panel, { yPercent: 0, duration: .7, ease: 'power2.out' }));
-        if (img) tw.push(gsap.to(img, { scale: 1.06, duration: 1.4, ease: 'power2.out' }));
-        if (lines.length) tw.push(gsap.to(lines, { autoAlpha: 1, duration: 1.1, ease: 'sine.inOut', stagger: .22, delay: .35 }));
-        goIn(.35 + lines.length * .22 + .2);
+        tl.play();
       }
       function leave() {
         if (!open) return; open = false; it.removeAttribute('data-blog-open');
-        stopAll();
-        // l'extrait s'efface en fondu, le lien sort en roulant vers le haut, puis le volet repart
-        if (lines.length) tw.push(gsap.to(lines, { autoAlpha: 0, duration: .4, ease: 'sine.inOut' }));
-        if (go) tw.push(gsap.to(go, { autoAlpha: 0, duration: .4, ease: 'sine.inOut',
-          onComplete: function () { if (!open) gsap.set(go, { y: 8 }); } }));
-        // le volet redescend par où il est venu (même courbe, jouée à l'envers)
-        tw.push(gsap.to(panel, { yPercent: 100, duration: .7, ease: 'power2.in',
-          onComplete: function () { if (!open) closed = true; } }));
-        if (img) tw.push(gsap.to(img, { scale: 1, duration: 1.2, ease: SOFT }));
+        tl.reverse();
       }
       // sortie différée de 0,12 s : passer de la photo au titre (ou l'inverse) ne referme pas le volet
       function leaveSoon() { if (tLeave) clearTimeout(tLeave); tLeave = setTimeout(function () { tLeave = null; leave(); }, 120); }
@@ -181,10 +156,9 @@
 
       offs.push(function () {
         zones.forEach(function (z) { z.removeEventListener('pointerenter', pe); z.removeEventListener('pointerleave', pl); });
-        if (tLeave) clearTimeout(tLeave); stopAll();
+        if (tLeave) clearTimeout(tLeave); tl.kill();
         link.removeEventListener('focus', fi); link.removeEventListener('blur', leave);
-        roll.kill(); gsap.killTweensOf(all); gsap.killTweensOf(lines); gsap.killTweensOf(A); gsap.killTweensOf(B);
-        if (split) split.revert();
+        roll.kill(); gsap.killTweensOf(all); gsap.killTweensOf(A); gsap.killTweensOf(B);
         gsap.set(all, { clearProps: 'all' });
         it.removeAttribute('data-blog-open');
       });
