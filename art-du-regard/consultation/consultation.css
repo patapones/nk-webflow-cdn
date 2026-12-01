@@ -1,10 +1,12 @@
-/* Fenêtre « Consultation offerte » · v3 (02/12/2026)
+/* Fenêtre « Consultation offerte » · v4 (02/12/2026)
    v1 : apparition (voile en fondu, fenêtre qui monte ; volet mobile) et sortie à l'envers.
    v2 : fond identique à celui du méga menu (couleur color/black-30 et flou 2 px posés dans le Style panel),
         même geste à l'ouverture et à la fermeture (opacité + flou, 0,8 s, cubic-bezier(.45,0,.55,1)) ;
         délai de la fenêtre réglable par --consultation-delay (posé par les modules de menu : le menu se replie d'abord).
    v3 : apparition en « zoom doux » (demande de Kevin) : la fenêtre part petite (90 %) et floue (12 px) et arrive nette à sa
         taille ; sortie : 94 %, flou 6 px. Le volet mobile garde sa montée par le bas.
+   v4 : tablette et mobile (≤ 991, où le menu est un volet) : volet du bas identique au volet Itinéraire du menu mobile
+        (fond .4 s ease, montée .45 s cubic-bezier(.22,1,.36,1), même chose à la fermeture), ouvert par-dessus le menu.
    Seulement ce que le Style panel ne sait pas faire : l'état ouvert du <dialog> natif ([open]), le point de départ
    (@starting-style), la sortie avant fermeture (display / overlay en allow-discrete), le fond natif (::backdrop),
    la page bloquée derrière (:has) et la réduction des animations. */
@@ -33,10 +35,13 @@
   .consultation[open] .consultation__window { opacity: 0; transform: scale(.9); filter: blur(12px); }
 }
 
-/* mobile : le volet monte du bas, sans fondu (comme le volet Itinéraire) */
-@media (max-width: 479px) {
+/* tablette et mobile (≤ 991) : comme le volet Itinéraire du menu (msheet) : fond en fondu, volet qui monte du bas */
+@media (max-width: 991px) {
+  .consultation { transition: display .45s allow-discrete, overlay .45s allow-discrete; }
+  .consultation__overlay { transition: opacity .4s ease; }
+  .consultation__window { transition: transform .45s cubic-bezier(.22, 1, .36, 1); }
   .consultation:not([open]) .consultation__window { opacity: 1; transform: translateY(100%); filter: none; }
-  .consultation[open] .consultation__window { transition-duration: .55s; transition-delay: var(--consultation-delay, 0s); }
+  .consultation[open] .consultation__window { transition-duration: .45s; transition-timing-function: cubic-bezier(.22, 1, .36, 1); transition-delay: var(--consultation-delay, 0s); }
   @starting-style {
     .consultation[open] .consultation__window { opacity: 1; transform: translateY(100%); filter: none; }
   }
