@@ -1,5 +1,5 @@
 /*!
- * PrestationsHero v1.1.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * PrestationsHero v1.2.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (choix de Kevin du 02/12 : animation EN BOUCLE,
  * piste « envol » du 07/11, réf. vidéo Flying Media Scroll ; les photos s'effacent à l'approche des bords).
  *
@@ -19,6 +19,10 @@
  * v1.1.0 (02/12, retour de Kevin : petits défauts d'affichage des photos) : photos chargées tout de suite (plus de
  * chargement différé « lazy » de Webflow) et jamais montrées avant d'être chargées ; leur format est recalculé au
  * chargement sans les déplacer.
+ * v1.2.0 (02/12, Kevin) : photos dispersées sur tout l'écran jusqu'aux coins (naissance répartie par quarts d'écran,
+ * centre plus aéré, vraie perspective depuis le point de fuite) ; profondeur de champ : floue au loin, nette à
+ * mi-distance, de nouveau floue quand elle s'approche trop de l'œil ; les photos s'effacent en traversant la zone du
+ * paragraphe (texte passé en couleur normale, sans Difference, dans le Style panel).
  */
 (function () {
   'use strict';
@@ -44,10 +48,12 @@
   var safety = setTimeout(function () { D.documentElement.classList.remove('nk-envol-wait'); }, 3000);
 
   /* réglages */
-  var P = 900;            // distance de perspective (px)
-  var Z0 = -2600, Z1 = 650; // trajet en profondeur
-  var LIFE = 9;           // durée d'un voyage (s)
-  var BLUR0 = 8;          // flou à la naissance (px)
+  var P = 900;              // distance de perspective (px)
+  var Z0 = -1500, Z1 = 650; // trajet en profondeur
+  var K0 = P / (P - Z0);    // échelle à la naissance
+  var LIFE = 7;             // durée d'un voyage (s)
+  var BLUR0 = 8;            // flou au loin, à la naissance (px)
+  var NEAR = 1.5, BLURN = 6; // au-delà de cette échelle, la photo redevient floue (trop près de l'œil), jusqu'à BLURN px
   var EASE_OUT = 'cubic-bezier(.22,1,.36,1)';
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -58,7 +64,8 @@
     var all = stage ? [].slice.call(stage.querySelectorAll('[data-envol-photo]')) : [];
     if (!root || !stage || all.length < 3) { clearTimeout(safety); D.documentElement.classList.remove('nk-envol-wait'); return; }
 
-    var vw, vh, base, inFlight, fadeDist;
+    var vw, vh, base, inFlight, fadeDist, txt, fadeTxt;
+    var txtEl = root.querySelector('[data-envol-text]');
     function measure() {
       var r = root.getBoundingClientRect();
       vw = r.width; vh = r.height;
@@ -67,6 +74,13 @@
       base = (w >= 992 ? 13 : w >= 480 ? 9 : 6.5) * rem;      // largeur d'une photo « à hauteur » (z = 0)
       inFlight = w >= 480 ? Math.min(11, all.length) : Math.min(8, all.length);
       fadeDist = Math.min(vw, vh) * 0.16;
+      fadeTxt = 4 * rem;
+      txt = null;
+      if (txtEl) {                                           // zone du paragraphe, depuis le centre du héros
+        var b = txtEl.getBoundingClientRect(), pad = 1.5 * rem;
+        txt = { l: b.left - r.left - vw / 2 - pad, r: b.right - r.left - vw / 2 + pad,
+                t: b.top - r.top - vh / 2 - pad, b: b.bottom - r.top - vh / 2 + pad };
+      }
     }
     measure();
 
@@ -82,12 +96,14 @@
     /* mélange léger pour varier l'ordre d'apparition */
     for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
 
-    var angle = Math.random() * 360;
+    /* naissance répartie par quarts d'écran (jusqu'aux coins), centre plus aéré */
+    var quad = Math.floor(Math.random() * 4);
     function dress(s) {
-      angle += 137.5 + (Math.random() * 50 - 25);
-      var a = angle * Math.PI / 180;
-      s.r = 0.33 + Math.random() * 0.17;          // distance au centre à z = 0 (fraction de l'écran)
-      s.cx = Math.cos(a); s.cy = Math.sin(a);
+      quad = (quad + 1 + (Math.random() < 0.3 ? 1 : 0)) % 4;
+      var sx = (quad & 1) ? 1 : -1, sy = (quad & 2) ? 1 : -1, nx, ny, tries = 0;
+      do { nx = 0.1 + Math.random() * 0.82; ny = 0.08 + Math.random() * 0.84; }
+      while (nx < 0.34 && ny < 0.3 && ++tries < 4);
+      s.nx = sx * nx; s.ny = sy * ny;            // position à la naissance (fraction des demi-largeur / demi-hauteur)
       s.f = 0.85 + Math.random() * 0.3;
       size(s);
     }
@@ -118,21 +134,28 @@
     function draw(s) {
       var z = Z0 + (Z1 - Z0) * s.t;
       var k = P / (P - z);                                   // échelle projetée
-      var x = s.cx * s.r * vw * k, y = s.cy * s.r * vh * k;  // position projetée (depuis le centre)
+      var x = s.nx * vw / 2 * k / K0, y = s.ny * vh / 2 * k / K0;  // projection depuis le point de fuite (centre)
       var hw = s.w * k / 2, hh = s.h * k / 2;
       /* fondu d'entrée (naissance) et de sortie (bord de l'écran) */
       var fin = clamp(s.t / 0.22, 0, 1);
       var edge = Math.min(vw / 2 - (Math.abs(x) + hw), vh / 2 - (Math.abs(y) + hh));
       var fout = clamp((edge + fadeDist * 0.35) / fadeDist, 0, 1);
       var el = s.el;
-      var o = (el.complete && el.naturalWidth) ? Math.min(fin, fout) : 0;   // jamais une image pas encore chargée
+      var ftx = 1;
+      if (txt) {                                             // s'efface en approchant du paragraphe
+        var gap = Math.max(txt.l - (x + hw), (x - hw) - txt.r, txt.t - (y + hh), (y - hh) - txt.b);
+        ftx = clamp(gap / fadeTxt, 0, 1);
+      }
+      var o = (el.complete && el.naturalWidth) ? Math.min(fin, fout, ftx) : 0;   // jamais une image pas encore chargée
       el.style.transform = 'translate3d(' + (x - s.w / 2).toFixed(2) + 'px,' + (y - s.h / 2).toFixed(2) + 'px,0) scale(' + k.toFixed(4) + ')';
       el.style.opacity = o.toFixed(3);
-      var b = s.t < 0.3 ? BLUR0 * (1 - s.t / 0.3) : 0;
+      var far = s.t < 0.25 ? BLUR0 * (1 - s.t / 0.25) : 0;   // profondeur de champ : floue au loin…
+      var near = k > NEAR ? Math.min(BLURN, (k - NEAR) * 4) : 0; // … nette à mi-distance, floue trop près
+      var b = Math.max(far, near);
       if (b > 0.05) { el.style.filter = 'blur(' + b.toFixed(2) + 'px)'; s.blur = true; }
       else if (s.blur) { el.style.filter = 'none'; s.blur = false; }
       el.style.zIndex = String(Math.round(s.t * 100));
-      return { o: o, out: s.t > 0.4 && fout <= 0 };
+      return { o: o, out: s.t > 0.3 && fout <= 0 };
     }
 
     var last = 0, running = false, raf = 0;
