@@ -1,6 +1,20 @@
 /*!
- * PrestationsTarifs v1.1.0 (02/12/2026) · section tarifs de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
- * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (§31).
+ * PrestationsTarifs v1.2.0 (03/12/2026) · section tarifs de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (§31, §39).
+ *
+ * v1.2.0 (§39) : navigation entre les familles.
+ * - Famille visible (scroll-spy) : la famille qui croise une ligne placée sous l'en-tête (et sous la barre des familles
+ *   en desktop) devient active : classe is-active sur le lien de la barre [data-tarifs-link] et son point .tarifs__nav-dot,
+ *   sur le point .tarifs__sheet-dot du volet, aria-current="true" sur les deux liens.
+ * - Clic sur une famille (barre desktop ou volet) : défilement doux jusqu'au bloc ; l'arrêt sous l'en-tête et la barre
+ *   vient du scroll-margin-top de .tarifs__family (Style panel), adresse mise à jour (#sourcils…).
+ * - Tablette / mobile : bouton filtre fixe [data-tarifs-filter], affiché (combo is-visible) seulement quand les familles
+ *   sont à l'écran ; il ouvre le volet [data-tarifs-sheet] (classes du volet Itinéraire : .msheet + is-open).
+ *   Volet : page bloquée, focus gardé dans le volet, Échap / voile / « Fermer » [data-tarifs-sheet-close] ferment
+ *   et rendent le focus au bouton ; choisir une famille ferme le volet puis défile jusqu'à elle.
+ * - CSS injecté (impossible dans le Style panel, états de <html> posés par le module MenuMobile) : le bouton descend
+ *   avec la barre du menu quand elle se cache (is-bar-idle), il disparaît quand le menu est ouvert (mnav-open).
+ * Mouvement réduit : défilement immédiat, sans transition.
  *
  * « Voir les X autres prestations » (Kevin, 02/12, d'après la section Formules de la fiche Ongles dans Figma) :
  * chaque famille affiche ses 4 premières prestations ; au-delà, un bouton les déplie. Fermé : « Voir les X autres
@@ -113,9 +127,160 @@
     });
   }
 
+  /* ---------- v1.2.0 : familles (scroll-spy, barre desktop, bouton filtre et volet) ---------- */
+
+  function injectCss() {
+    if (D.getElementById('nk-tarifs-css')) return;
+    var css = D.createElement('style');
+    css.id = 'nk-tarifs-css';
+    css.textContent =
+      '@media (max-width: 991px) {' +
+      'html.is-bar-idle:not(.mnav-open) .tarifs__filter.is-visible:not(:focus-visible) { transform: translateY(4rem); }' +
+      'html.mnav-open .tarifs__filter { opacity: 0; visibility: hidden; }' +
+      '}' +
+      '@media (prefers-reduced-motion: reduce) { .tarifs__filter, .tarifs__sheet-dot, .tarifs__nav-link, .tarifs__nav-dot { transition-duration: 0.01s !important; transition-delay: 0s !important; } }';
+    D.head.appendChild(css);
+  }
+
+  function families() {
+    var root = D.querySelector('[data-tarifs]');
+    if (!root) return;
+    var fams = Array.prototype.slice.call(root.querySelectorAll('[data-tarifs-family]'));
+    if (!fams.length) return;
+    injectCss();
+
+    var navLinks = Array.prototype.slice.call(root.querySelectorAll('[data-tarifs-link]'));
+    var sheetLinks = Array.prototype.slice.call(root.querySelectorAll('[data-tarifs-sheet-link]'));
+    var toggle = root.querySelector('[data-tarifs-filter]');
+    var sheet = root.querySelector('[data-tarifs-sheet]');
+    var current = null, lockUntil = 0;
+
+    function byId(slug) { return D.getElementById(slug); }
+
+    function setActive(slug) {
+      if (slug === current) return;
+      current = slug;
+      navLinks.forEach(function (a) {
+        var on = a.getAttribute('data-tarifs-link') === slug;
+        a.classList.toggle('is-active', on);
+        var dot = a.querySelector('.tarifs__nav-dot');
+        if (dot) dot.classList.toggle('is-active', on);
+        if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+      });
+      sheetLinks.forEach(function (a) {
+        var on = a.getAttribute('data-tarifs-sheet-link') === slug;
+        var dot = a.querySelector('.tarifs__sheet-dot');
+        if (dot) dot.classList.toggle('is-active', on);
+        if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+      });
+    }
+
+    /* Ligne de lecture : sous l'en-tête (+ barre en desktop) = scroll-margin-top du bloc, plus 30 % de la hauteur restante. */
+    function spy() {
+      var vh = W.innerHeight;
+      var offset = parseFloat(W.getComputedStyle(fams[0]).scrollMarginTop) || 0;
+      var line = offset + (vh - offset) * 0.3;
+      var found = null;
+      for (var i = 0; i < fams.length; i++) {
+        var r = fams[i].getBoundingClientRect();
+        if (r.top <= line && r.bottom > line) { found = fams[i].getAttribute('data-tarifs-family'); break; }
+      }
+      if (Date.now() >= lockUntil) setActive(found);
+      if (toggle) {
+        var first = fams[0].getBoundingClientRect(), last = fams[fams.length - 1].getBoundingClientRect();
+        var show = first.top < vh * 0.6 && last.bottom > vh * 0.4;
+        toggle.classList.toggle('is-visible', show || toggle.getAttribute('aria-expanded') === 'true');
+      }
+    }
+
+    var ticking = false;
+    function onScroll() {
+      if (ticking) return;
+      ticking = true;
+      W.requestAnimationFrame(function () { ticking = false; spy(); });
+    }
+    W.addEventListener('scroll', onScroll, { passive: true });
+    W.addEventListener('resize', onScroll);
+    spy();
+
+    function goTo(slug) {
+      var target = byId(slug);
+      if (!target) return;
+      setActive(slug);
+      lockUntil = Date.now() + (reduce ? 0 : 1200);
+      target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      if (W.history && W.history.replaceState) W.history.replaceState(null, '', '#' + slug);
+      /* focus déplacé sur le bloc (lecteurs d'écran, clavier), sans second défilement */
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+    }
+
+    navLinks.forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        goTo(a.getAttribute('data-tarifs-link'));
+      });
+    });
+
+    if (!toggle || !sheet) return;
+
+    var open = false;
+    function focusables() {
+      return Array.prototype.slice.call(sheet.querySelectorAll('a[href], button')).filter(function (el) { return el.offsetParent !== null; });
+    }
+    function openSheet() {
+      if (open) return;
+      open = true;
+      sheet.classList.add('is-open');
+      toggle.setAttribute('aria-expanded', 'true');
+      D.documentElement.style.overflow = 'hidden';
+      var first = sheet.querySelector('[aria-current="true"]') || focusables()[0];
+      if (first) setTimeout(function () { first.focus({ preventScroll: true }); }, 50);
+    }
+    function closeSheet(silent) {
+      if (!open) return;
+      open = false;
+      sheet.classList.remove('is-open');
+      toggle.setAttribute('aria-expanded', 'false');
+      D.documentElement.style.overflow = '';
+      if (!silent) toggle.focus({ preventScroll: true });
+    }
+
+    toggle.addEventListener('click', function () { if (open) closeSheet(); else openSheet(); });
+    Array.prototype.forEach.call(sheet.querySelectorAll('[data-tarifs-sheet-close]'), function (el) {
+      el.addEventListener('click', function (e) { e.preventDefault(); closeSheet(); });
+    });
+    sheetLinks.forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        closeSheet(true);
+        goTo(a.getAttribute('data-tarifs-sheet-link'));
+      });
+    });
+    D.addEventListener('keydown', function (e) {
+      if (!open) return;
+      if (e.key === 'Escape') { e.preventDefault(); closeSheet(); return; }
+      if (e.key === 'Tab') {
+        var list = focusables();
+        if (!list.length) return;
+        var firstEl = list[0], lastEl = list[list.length - 1];
+        if (e.shiftKey && D.activeElement === firstEl) { e.preventDefault(); lastEl.focus(); }
+        else if (!e.shiftKey && D.activeElement === lastEl) { e.preventDefault(); firstEl.focus(); }
+        else if (!sheet.contains(D.activeElement)) { e.preventDefault(); firstEl.focus(); }
+      }
+    });
+    /* retour en desktop volet ouvert : on le referme sans bruit */
+    if (W.matchMedia) {
+      var mq = W.matchMedia('(min-width: 992px)');
+      var onMq = function () { if (mq.matches) closeSheet(true); };
+      if (mq.addEventListener) mq.addEventListener('change', onMq); else if (mq.addListener) mq.addListener(onMq);
+    }
+  }
+
   function init() {
     var btns = D.querySelectorAll('[data-tarifs-more]');
     for (var i = 0; i < btns.length; i++) setup(btns[i], i);
+    families();
   }
 
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', init);
