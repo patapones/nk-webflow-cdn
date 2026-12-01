@@ -152,17 +152,17 @@
     /* taille : chaque photo naît petite (G0) et grossit selon le chemin parcouru depuis sa naissance jusqu'au bord */
     /* trajet : du point de naissance (r0) jusqu'au-delà du bord (REND), départ franc puis accélération douce */
     function pathR(r0, t) { var e = t * (A0 + (1 - A0) * t); return r0 + (REND - r0) * e; }
-    function gAt(r, r0) { return G0 + G1 * Math.pow(clamp((r - r0) / Math.max(1 - r0, 0.2), 0, 1), GPOW); }
-    function proj(dx, dy, r0, w, h, t) {
-      var r = pathR(r0, t), x = dx * r * vw / 2, y = dy * r * vh / 2, g = gAt(r, r0), hw = w * g / 2, hh = h * g / 2;
+    function gAt(r, r0, gk) { return G0 + G1 * (gk === undefined ? 1 : gk) * Math.pow(clamp((r - r0) / Math.max(1 - r0, 0.2), 0, 1), GPOW); }
+    function proj(dx, dy, r0, w, h, t, gk) {
+      var r = pathR(r0, t), x = dx * r * vw / 2, y = dy * r * vh / 2, g = gAt(r, r0, gk), hw = w * g / 2, hh = h * g / 2;
       var e = Math.min(vw / 2 - (Math.abs(x) + hw), vh / 2 - (Math.abs(y) + hh));
       return { l: x - hw, r: x + hw, t: y - hh, b: y + hh, a: 4 * hw * hh, on: r < 1.05, in: e > 0, rr: r };
     }
-    function crowd(s, dx, dy, r0, w, h) {
+    function crowd(s, dx, dy, r0, w, h, gk) {
       var score = 0, steps = [0, 0.06, 0.12, 0.18, 0.26, 0.34, 0.44, 0.56, 0.7];
       /* le trajet ne doit pas traverser le texte ni les mentions (sinon la photo s'effacerait en route) */
       for (var q = 0.1; q <= 0.91; q += 0.08) {
-        var c = proj(dx, dy, r0, w, h, Math.max(q, s.t));
+        var c = proj(dx, dy, r0, w, h, Math.max(q, s.t), gk);
         if (c.rr > 1.05) break;
         if (zones.some(function (zz) { return c.r > zz.l - fadeTxt && c.l < zz.r + fadeTxt && c.b > zz.t - fadeTxt && c.t < zz.b + fadeTxt; })) return Infinity;
       }
@@ -171,7 +171,7 @@
         for (var j = 0; j < steps.length; j++) {
           var tc = s.t + steps[j], to = o.t + steps[j];
           if (tc > 1 || to > 1 || tc < 0.1 || to < 0.1) continue;
-          var a = proj(dx, dy, r0, w, h, tc), b = proj(o.dx, o.dy, o.r0, o.w, o.h, to);
+          var a = proj(dx, dy, r0, w, h, tc, gk), b = proj(o.dx, o.dy, o.r0, o.w, o.h, to, o.gk);
           if (!a.on || !b.on) continue;
           var ow = Math.min(a.r, b.r) - Math.max(a.l, b.l), oh = Math.min(a.b, b.b) - Math.max(a.t, b.t);
           if (ow > -GAP && oh > -GAP) score += (Math.max(ow, 0) + GAP) * (Math.max(oh, 0) + GAP) / Math.min(a.a, b.a);
@@ -224,9 +224,12 @@
           var born = zones.some(function (zz) { return px + pw > zz.l && px - pw < zz.r && py + ph > zz.t && py - ph < zz.b; });
           if (born) continue;                                 // jamais une naissance sur le texte ou « Faire défiler »
           var m = Math.max(Math.abs(nx), Math.abs(ny), 0.02);
-          var sc = crowd(s, nx / m, ny / m, m, w, w * ar);
-          if (sc === Infinity) { if (!spare) spare = { nx: nx, ny: ny, f: f, sc: 1e9, sec: sec }; continue; }   // trajet vers le texte : écarté
-          if (!cand || sc < cand.sc) cand = { nx: nx, ny: ny, f: f, sc: sc, sec: sec };
+          /* près du paragraphe, la photo grossit un peu moins pour passer à côté (le coin reste servi) */
+          var gk = 1, sc = Infinity, GKS = [1, 0.75, 0.55, 0.4];
+          for (var gi = 0; gi < GKS.length && sc === Infinity; gi++) { gk = GKS[gi]; sc = crowd(s, nx / m, ny / m, m, w, w * ar, gk); }
+          if (sc === Infinity) { if (!spare) spare = { nx: nx, ny: ny, f: f, sc: 1e9, sec: sec, gk: 0.4 }; continue; }   // trajet vers le texte : écarté
+          sc += (1 - gk) * 2;                                 // à égalité, on préfère une photo qui grossit pleinement
+          if (!cand || sc < cand.sc) cand = { nx: nx, ny: ny, f: f, sc: sc, sec: sec, gk: gk };
         }
         if (cand) best = cand;
       }
@@ -235,6 +238,7 @@
       var bm = Math.max(Math.abs(best.nx), Math.abs(best.ny), 0.02);
       s.dx = best.nx / bm; s.dy = best.ny / bm;  // direction (bord = 1 sur l'axe dominant)
       s.r0 = bm;                                 // distance au centre à la naissance (0 = centre, 1 = bord)
+      s.gk = best.gk === undefined ? 1 : best.gk;
       s.gone = false; s.fading = false; s.peak = 0; s.cap = undefined;
       s.f = best.f;
       size(s);
@@ -266,7 +270,7 @@
     function draw(s, dt) {
       var r = pathR(s.r0, Math.min(s.t, 1));
       var x = s.dx * r * vw / 2, y = s.dy * r * vh / 2;
-      var g = gAt(r, s.r0);                                  // toute petite à la naissance, taille maximale au bord
+      var g = gAt(r, s.r0, s.gk);                            // toute petite à la naissance, taille maximale au bord
       var hw = s.w * g / 2, hh = s.h * g / 2;
       var fin = clamp(s.t / 0.12, 0, 1);                     // apparition
       var fout = clamp((1.3 - r) / 0.3, 0, 1);               // effacement seulement en sortant du héros (centre au-delà du bord)
