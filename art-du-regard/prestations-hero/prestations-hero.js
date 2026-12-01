@@ -37,7 +37,9 @@
  * (jusqu'à ~1,9) ; flou de près au-delà de 1,15 ; moins de départs près du centre (15 %, et pas au centre même).
  * v1.6.0 (02/12, Kevin : certaines apparaissent déjà trop grandes) : chaque photo naît à la petite taille (0,38) quel
  * que soit son point de départ, puis grossit selon le chemin parcouru entre sa naissance et le bord ; départs un peu
- * plus près du centre (jusqu'à 55 % au lieu de 65 %) pour laisser un vrai trajet de grossissement.
+ * plus près du centre pour laisser un vrai trajet de grossissement ; la taille part du moment où la photo devient
+ * visible. Effet tunnel (Kevin) : le point de fuite est le centre du titre ; les photos naissent juste autour du titre
+ * (jamais derrière) et filent vers l'extérieur, l'œil est ramené au titre.
  */
 (function () {
   'use strict';
@@ -82,7 +84,8 @@
     var all = stage ? [].slice.call(stage.querySelectorAll('[data-envol-photo]')) : [];
     if (!root || !stage || all.length < 3) { clearTimeout(safety); D.documentElement.classList.remove('nk-envol-wait'); return; }
 
-    var vw, vh, base, inFlight, fadeDist, zone, fadeTxt, GAP;
+    var vw, vh, base, inFlight, fadeDist, zone, fadeTxt, GAP, vpx = 0, vpy = 0, tbx = 0, tby = 0;
+    var ttlEl = root.querySelector('[data-envol-heading]');
     var txtEl = root.querySelector('[data-envol-text]');
     function measure() {
       var r = root.getBoundingClientRect();
@@ -94,6 +97,11 @@
       GAP = 1.5 * rem;                                      // espace souhaité entre deux photos
       fadeDist = Math.min(vw, vh) * 0.16;
       fadeTxt = 4 * rem;
+      if (ttlEl) {                                           // point de fuite = centre du titre (effet tunnel)
+        var hb = ttlEl.getBoundingClientRect(), m = 0.75 * rem;
+        vpx = (hb.left + hb.right) / 2 - r.left - vw / 2; vpy = (hb.top + hb.bottom) / 2 - r.top - vh / 2;
+        tbx = hb.width / 2 + m; tby = hb.height / 2 + m;     // cadre autour du titre : les photos naissent au-delà
+      }
       zone = null;
       if (txtEl) {                                           // zone du paragraphe, depuis le centre du héros
         var b = txtEl.getBoundingClientRect(), pad = 1.5 * rem;
@@ -127,7 +135,7 @@
     }
     function proj(nx, ny, w, h, t, r0) {
       var k = P / (P - (Z0 + (Z1 - Z0) * t));
-      var x = nx * vw / 2 * k / K0, y = ny * vh / 2 * k / K0, g = grow(x, y, r0), hw = w * g / 2, hh = h * g / 2;
+      var x = vpx + nx * vw / 2 * k / K0, y = vpy + ny * vh / 2 * k / K0, g = grow(x, y, r0), hw = w * g / 2, hh = h * g / 2;
       var e = Math.min(vw / 2 - (Math.abs(x) + hw), vh / 2 - (Math.abs(y) + hh));
       return { l: x - hw, r: x + hw, t: y - hh, b: y + hh, a: 4 * hw * hh, on: e > -fadeDist * 0.35, in: e > fadeDist * 0.65 };
     }
@@ -159,18 +167,23 @@
     function dress(s) {
       var img = s.el;
       var ar = (img.naturalWidth && img.naturalHeight) ? img.naturalHeight / img.naturalWidth : 1.26;
-      var best = null;
-      for (var c = 0; c < 16; c++) {
-        var a = Math.random() * Math.PI * 2, nx, ny, rr;
-        if (Math.random() < 0.15) rr = 0.1 + Math.random() * 0.1;       // quelques-unes partent près du centre (restent petites)
-        else rr = 0.22 + Math.random() * 0.33;                           // elles filent ensuite vers les coins
-        nx = Math.cos(a) * rr * 1.15; ny = Math.sin(a) * rr;
-        var f = 0.85 + Math.random() * 0.3, w = base * f, sc = crowd(s, nx, ny, w, w * ar);
+      var best = null, spare = null;
+      for (var c = 0; c < 24; c++) {
+        /* effet tunnel : naissance juste autour du titre (jamais derrière), puis elles filent vers l'extérieur */
+        var a = Math.random() * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+        var f = 0.85 + Math.random() * 0.3, w = base * f, pw = w * G0 / 2, ph = pw * ar;
+        var tc = Math.min((tbx + pw) / Math.max(Math.abs(ca) * vw / 2, 1e-3), (tby + ph) / Math.max(Math.abs(sa) * vh / 2, 1e-3));
+        var rr = tc * (1.03 + Math.random() * 0.3), nx = ca * rr, ny = sa * rr;
+        var bx = Math.abs(vpx + nx * vw / 2) + pw, by = Math.abs(vpy + ny * vh / 2) + ph;
+        if (bx > vw * 0.42 || by > vh * 0.42) { if (!spare) spare = { nx: nx, ny: ny, f: f, sc: 1e9 }; continue; }   // trop près du bord
+        var sc = crowd(s, nx, ny, w, w * ar);
         if (!best || sc < best.sc) best = { nx: nx, ny: ny, f: f, sc: sc };
         if (sc === 0 && c >= 3) break;
       }
+      if (!best) best = spare;
       s.nx = best.nx; s.ny = best.ny;            // position à la naissance (fraction des demi-largeur / demi-hauteur)
       s.r0 = rad0(s.nx, s.ny, s.t);
+      s.r1 = undefined;                          // distance au centre au moment où elle devient visible
       s.f = best.f;
       size(s);
     }
@@ -201,8 +214,10 @@
     function draw(s, dt) {
       var z = Z0 + (Z1 - Z0) * Math.min(s.t, 1.1);
       var k = P / (P - z);                                   // échelle projetée
-      var x = s.nx * vw / 2 * k / K0, y = s.ny * vh / 2 * k / K0;  // projection depuis le point de fuite (centre)
-      var g = grow(x, y, s.r0);                              // taille : petite à la naissance, grossit vers le bord
+      var x = vpx + s.nx * vw / 2 * k / K0, y = vpy + s.ny * vh / 2 * k / K0;  // projection depuis le point de fuite (titre)
+      /* taille : petite tant qu'elle n'est pas apparue, puis grossit selon le chemin parcouru depuis son apparition */
+      var radNow = Math.max(Math.abs(x) / (vw / 2), Math.abs(y) / (vh / 2));
+      var g = grow(x, y, s.r1 !== undefined ? s.r1 : radNow);
       var hw = s.w * g / 2, hh = s.h * g / 2;
       /* fondu d'entrée (naissance) et de sortie (bord de l'écran) */
       var fin = clamp(s.t / 0.22, 0, 1);
@@ -220,6 +235,7 @@
       if (dt === undefined || s.o === undefined) s.o = target;
       else s.o += clamp(target - s.o, -dt / FADE, dt / FADE);
       var o = s.o;
+      if (s.r1 === undefined && o > 0.05) s.r1 = radNow;
       el.style.transform = 'translate3d(' + (x - s.w / 2).toFixed(2) + 'px,' + (y - s.h / 2).toFixed(2) + 'px,0) scale(' + g.toFixed(4) + ')';
       el.style.opacity = o.toFixed(3);
       var far = s.t < 0.25 ? BLUR0 * (1 - s.t / 0.25) : 0;   // profondeur de champ : floue au loin…
