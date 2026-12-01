@@ -1,11 +1,11 @@
 /*!
- * PrestationsTarifs v1.0.0 (02/12/2026) · section tarifs de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * PrestationsTarifs v1.1.0 (02/12/2026) · section tarifs de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (§31).
  *
  * « Voir les X autres prestations » (Kevin, 02/12, d'après la section Formules de la fiche Ongles dans Figma) :
- * chaque famille affiche ses 6 premières prestations ; au-delà, un bouton les déplie. Fermé : « Voir les X autres
+ * chaque famille affiche ses 4 premières prestations ; au-delà, un bouton les déplie. Fermé : « Voir les X autres
  * prestations » (X compté ici, à jour si Valérie ajoute un soin) ; ouvert : « Voir moins de prestations ».
- * 6 prestations ou moins : le bouton reste caché (display none dans le Style panel, rien n'est ajouté).
+ * 4 prestations ou moins : le bouton reste caché (display none dans le Style panel, rien n'est ajouté).
  *
  * Ciblage par attributs : [data-tarifs-more] (bouton, placé juste après la liste des tarifs de la famille),
  * [data-tarifs-more-text] (texte du bouton). Le bouton est affiché par la classe combo « is-ready » (Style panel).
@@ -15,13 +15,16 @@
  * apparaissent en fondu ; à la fermeture, la page défile en même temps pour que le bouton reste sous le doigt.
  * Chevron retourné quand la liste est ouverte. Mouvement réduit : ouverture / fermeture immédiates.
  * Accessibilité : vrai <button>, aria-expanded, aria-controls. Aucune dépendance.
+ *
+ * v1.1.0 (02/12, Kevin) : 4 prestations visibles au lieu de 6. Aperçu dans le Designer : embed « Aperçu Designer »
+ * du composant Tarifs (bouton visible et lignes au-delà de la 4e atténuées, seulement en mode Design).
  */
 (function () {
   'use strict';
   var W = window, D = document;
   if (W.__nkTarifs) return; W.__nkTarifs = true;
 
-  var LIMIT = 6;
+  var LIMIT = 4;
   var DUR = 600;
   var reduce = W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var ease = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }; /* easeInOutCubic */
