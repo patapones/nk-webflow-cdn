@@ -1,5 +1,5 @@
 /*!
- * Blog v1.0.0 · cartes « Comprendre avant de choisir » (L'Art du Regard, accueil) · module NK Studio créa
+ * Blog v1.1.0 · cartes « Comprendre avant de choisir » (L'Art du Regard, accueil) · module NK Studio créa
  * Montage : 13-webflow/blog-montage.md · fiche : 13-webflow/demo-blog/FICHE-WEBFLOW-BLOG.md · animation validée par Kevin le 07/11/2026
  *
  * Ciblage par attributs data-blog-* uniquement (aucune classe). Au survol d'une carte (souris) ou au focus clavier :
@@ -11,6 +11,9 @@
  *
  * v1.0.0 (01/12) : version autonome du module du 07/11 (plus de stack-base.js) : démarrage seul, gsap.matchMedia
  * (mouvement réduit = pas d'animation de survol), attente des polices pour SplitText, nettoyage complet.
+ * v1.1.0 (01/12, vidéo de Kevin) : seule la PHOTO déclenche le survol à la souris (plus la colonne numéro /
+ * catégorie ni le texte) ; sortie rapide avant la fin de l'entrée : les lignes encore en dessous redescendent
+ * au lieu de traverser leur place visible ; une nouvelle entrée repart toujours du bas.
  * Dépendances : GSAP + SplitText (réglages GSAP du site).
  */
 (function () {
@@ -108,6 +111,8 @@
         if (open) return; open = true; it.setAttribute('data-blog-open', '');
         if (!roll.isActive()) roll.restart();
         gsap.killTweensOf(all); gsap.killTweensOf(lines);   // annule une fermeture encore en attente (leçon du 07/11)
+        // une ligne interrompue pendant sa sortie (au-dessus) repart d'en bas : jamais de traversée à l'envers
+        lines.forEach(function (l) { if (gsap.getProperty(l, 'yPercent') < 0) gsap.set(l, { yPercent: 105 }); });
         gsap.to(panel, { clipPath: 'inset(0% 0 0% 0)', duration: .75, ease: EASE });
         if (img) gsap.to(img, { scale: 1.06, duration: 1.2, ease: SOFT });
         gsap.to(lines, { yPercent: 0, duration: .7, ease: SOFT, stagger: .06, delay: .3 });
@@ -116,8 +121,12 @@
       function leave() {
         if (!open) return; open = false; it.removeAttribute('data-blog-open');
         gsap.killTweensOf(all); gsap.killTweensOf(lines);
-        gsap.to(lines, { yPercent: -105, duration: .35, ease: 'power2.in', stagger: .03,
-          onComplete: function () { if (!open) gsap.set(lines, { yPercent: 105 }); } });
+        // lignes déjà montées : elles sortent par le haut ; lignes encore en dessous (sortie rapide) : elles redescendent
+        var up = lines.filter(function (l) { return gsap.getProperty(l, 'yPercent') < 50; }),
+            down = lines.filter(function (l) { return gsap.getProperty(l, 'yPercent') >= 50; });
+        if (down.length) gsap.to(down, { yPercent: 105, duration: .25, ease: 'power2.in' });
+        if (up.length) gsap.to(up, { yPercent: -105, duration: .35, ease: 'power2.in', stagger: .03,
+          onComplete: function () { if (!open) gsap.set(up, { yPercent: 105 }); } });
         if (go) gsap.to(go, { autoAlpha: 0, y: -6, duration: .3, ease: 'power2.in' });
         // le volet repart vers le haut : son bas remonte
         gsap.to(panel, { clipPath: 'inset(0% 0 100% 0)', duration: .7, ease: EASE, delay: .15,
@@ -127,13 +136,14 @@
       function pe(e) { if (e.pointerType === 'mouse') enter(); }
       function pl(e) { if (e.pointerType === 'mouse') leave(); }
       function fi() { if (link.matches(':focus-visible')) enter(); }
-      it.addEventListener('pointerenter', pe);
-      it.addEventListener('pointerleave', pl);
+      var zone = card || it;   // la photo seule déclenche le survol (Kevin, 01/12)
+      zone.addEventListener('pointerenter', pe);
+      zone.addEventListener('pointerleave', pl);
       link.addEventListener('focus', fi);
       link.addEventListener('blur', leave);
 
       offs.push(function () {
-        it.removeEventListener('pointerenter', pe); it.removeEventListener('pointerleave', pl);
+        zone.removeEventListener('pointerenter', pe); zone.removeEventListener('pointerleave', pl);
         link.removeEventListener('focus', fi); link.removeEventListener('blur', leave);
         roll.kill(); gsap.killTweensOf(all); gsap.killTweensOf(lines); gsap.killTweensOf(A); gsap.killTweensOf(B);
         if (split) split.revert();
