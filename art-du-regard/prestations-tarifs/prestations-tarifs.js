@@ -1,5 +1,5 @@
 /*!
- * PrestationsTarifs v1.4.0 (03/12/2026) · section tarifs de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * PrestationsTarifs v1.5.0 (03/12/2026) · section tarifs de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (§31, §39).
  *
  * v1.2.0 (§39) : navigation entre les familles.
@@ -15,6 +15,10 @@
  * - CSS injecté (impossible dans le Style panel, états de <html> posés par le module MenuMobile) : le bouton descend
  *   avec la barre du menu quand elle se cache (is-bar-idle), il disparaît quand le menu est ouvert (mnav-open).
  * Mouvement réduit : défilement immédiat, sans transition.
+ * v1.5.0 (Kevin, 03/12) : en tablette / mobile, la barre des familles du desktop remplace le bouton filtre (masqué dans le
+ *   Style panel) : barre collante sous l'en-tête, défilement horizontal au doigt ; la famille active est recentrée dans la
+ *   barre ; fondu sur le bord gauche / droit quand il reste des familles de ce côté (classes has-before / has-after) ;
+ *   combo is-fitting (centrée) quand les 6 familles tiennent dans la largeur.
  * v1.4.0 (Kevin, 03/12) : bouton filtre centré, 1.5rem au-dessus de la barre du menu (Style panel) ; dans la zone des familles,
  *   il disparaît quand on descend et réapparaît quand on remonte (seuil 8 px) ; visible au chargement dans la zone,
  *   volet ouvert ou focus clavier sur le bouton. Règle « is-bar-idle » retirée (masquage de la barre coupé depuis le 27/11).
@@ -164,6 +168,11 @@
     css.textContent =
       '@media (max-width: 991px) {' +
       'html.mnav-open .tarifs__filter { opacity: 0; visibility: hidden; }' +
+      '.tarifs__nav-list { scrollbar-width: none; }' +
+      '.tarifs__nav-list::-webkit-scrollbar { display: none; }' +
+      '.tarifs__nav-list.has-after { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); }' +
+      '.tarifs__nav-list.has-before { -webkit-mask-image: linear-gradient(to right, transparent, #000 3rem); mask-image: linear-gradient(to right, transparent, #000 3rem); }' +
+      '.tarifs__nav-list.has-before.has-after { -webkit-mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); }' +
       '}' +
       '@media (prefers-reduced-motion: reduce) { .tarifs__filter, .tarifs__sheet-dot, .tarifs__nav-link, .tarifs__nav-dot { transition-duration: 0.01s !important; transition-delay: 0s !important; } }';
     D.head.appendChild(css);
@@ -181,6 +190,27 @@
     var toggle = root.querySelector('[data-tarifs-filter]');
     var sheet = root.querySelector('[data-tarifs-sheet]');
     var current = null, lockUntil = 0;
+    var navList = root.querySelector('.tarifs__nav-list');
+
+    /* barre trop large pour l'écran : défilement horizontal, fondus des bords ; sinon centrée (is-fitting) */
+    function edges() {
+      if (!navList) return;
+      var over = navList.scrollWidth > navList.clientWidth + 1;
+      navList.classList.toggle('is-fitting', !over);
+      navList.classList.toggle('has-before', over && navList.scrollLeft > 2);
+      navList.classList.toggle('has-after', over && navList.scrollLeft + navList.clientWidth < navList.scrollWidth - 2);
+    }
+    function centerLink(a) {
+      if (!navList || !a || navList.scrollWidth <= navList.clientWidth + 1) return;
+      var lr = navList.getBoundingClientRect(), ar = a.getBoundingClientRect();
+      var left = navList.scrollLeft + (ar.left - lr.left) - (navList.clientWidth - ar.width) / 2;
+      navList.scrollTo({ left: Math.max(0, left), behavior: reduce ? 'auto' : 'smooth' });
+    }
+    if (navList) {
+      navList.addEventListener('scroll', edges, { passive: true });
+      W.addEventListener('resize', edges);
+      edges();
+    }
     var lastY = W.scrollY, goingUp = true; /* sens du défilement ; visible au chargement */
 
     function byId(slug) { return D.getElementById(slug); }
@@ -193,7 +223,7 @@
         a.classList.toggle('is-active', on);
         var dot = a.querySelector('.tarifs__nav-dot');
         if (dot) dot.classList.toggle('is-active', on);
-        if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+        if (on) { a.setAttribute('aria-current', 'true'); centerLink(a); } else a.removeAttribute('aria-current');
       });
       sheetLinks.forEach(function (a) {
         var on = a.getAttribute('data-tarifs-sheet-link') === slug;
