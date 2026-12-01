@@ -225,12 +225,12 @@
           if (born) continue;                                 // jamais une naissance sur le texte ou « Faire défiler »
           var m = Math.max(Math.abs(nx), Math.abs(ny), 0.02);
           var sc = crowd(s, nx / m, ny / m, m, w, w * ar);
-          if (sc === Infinity) continue;                      // trajet qui traverserait le texte ou une mention : écarté
+          if (sc === Infinity) { if (!spare) spare = { nx: nx, ny: ny, f: f, sc: 1e9, sec: sec }; continue; }   // trajet vers le texte : écarté
           if (!cand || sc < cand.sc) cand = { nx: nx, ny: ny, f: f, sc: sc, sec: sec };
         }
         if (cand) best = cand;
       }
-      if (!best) best = spare;
+      if (!best) best = spare || { nx: 0.1, ny: -0.1, f: 1, sc: 1e9, sec: 0 };
       lastSect = best.sec;
       var bm = Math.max(Math.abs(best.nx), Math.abs(best.ny), 0.02);
       s.dx = best.nx / bm; s.dy = best.ny / bm;  // direction (bord = 1 sur l'axe dominant)
