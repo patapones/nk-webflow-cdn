@@ -1,5 +1,5 @@
 /*!
- * Blog v1.5.0 · cartes « Comprendre avant de choisir » (L'Art du Regard, accueil) · module NK Studio créa
+ * Blog v1.6.0 · cartes « Comprendre avant de choisir » (L'Art du Regard, accueil) · module NK Studio créa
  * Montage : 13-webflow/blog-montage.md · fiche : 13-webflow/demo-blog/FICHE-WEBFLOW-BLOG.md · animation validée par Kevin le 07/11/2026
  *
  * Ciblage par attributs data-blog-* uniquement (aucune classe). Au survol d'une carte (souris) ou au focus clavier :
@@ -26,6 +26,8 @@
  * v1.5.0 (01/12, Kevin : « le texte tremble ») : lignes en fondu pur (le glissement de 0,35 em faisait vibrer le
  * texte au sous-pixel) ; « Poursuivre la lecture » apparaît lettre par lettre en roulant dans sa fenêtre, comme la
  * catégorie verticale ; volet à 70 % (Style panel).
+ * v1.6.0 (01/12, Kevin) : « Poursuivre la lecture » revient au fondu d'avant (plus de roulement) ; les lignes de
+ * l'extrait arrivent en fondu une par une, tranquillement (1,1 s chacune, 0,22 s d'écart).
  * Dépendances : GSAP + SplitText (réglages GSAP du site).
  */
 (function () {
@@ -116,27 +118,14 @@
       var open = false, lines = [];
       var split = ex ? SplitText.create(ex, { type: 'lines', autoSplit: true,
         onSplit: function (self) { gsap.killTweensOf(lines); lines = self.lines; gsap.set(lines, { autoAlpha: open ? 1 : 0 }); } }) : null;
-      // « Poursuivre la lecture » : chaque lettre dans sa fenêtre, entre par le bas en roulant (même geste que la catégorie)
-      var goTxt = go && go.querySelector('span'), goIcon = go && go.querySelector('svg'), GL = [];
-      if (goTxt) {
-        saved.push([goTxt, goTxt.innerHTML]);
-        var gt = goTxt.textContent; goTxt.textContent = '';
-        gt.split('').forEach(function (c) {
-          var wpr = document.createElement('span'); wpr.className = 'nk-bw';
-          var l = document.createElement('span'); l.textContent = c === ' ' ? '\u00a0' : c;
-          wpr.appendChild(l); goTxt.appendChild(wpr); GL.push(l);
-        });
-        gsap.set(GL, { yPercent: 105 });
-      }
-      if (go) gsap.set(go, { visibility: 'hidden' });
-      if (goIcon) gsap.set(goIcon, { autoAlpha: 0, x: -6 });
+      // « Poursuivre la lecture » : simple fondu avec un léger glissement (comme avant la v1.5)
+      var goIcon = null;
+      if (go) gsap.set(go, { autoAlpha: 0, y: 8 });
       function goIn(delay, fast) {
         if (!go) return;
-        tw.push(gsap.set(go, { visibility: 'visible', delay: delay }));
-        if (GL.length) tw.push(gsap.to(GL, { yPercent: 0, duration: fast ? .45 : .65, ease: EASE, stagger: fast ? .01 : .025, delay: delay }));
-        if (goIcon) tw.push(gsap.to(goIcon, { autoAlpha: 1, x: 0, duration: .6, ease: SOFT, delay: delay + (fast ? .1 : GL.length * .025) }));
+        tw.push(gsap.to(go, { autoAlpha: 1, y: 0, duration: fast ? .4 : .7, ease: 'sine.out', delay: delay }));
       }
-      var all = [panel, img, go, goIcon].filter(Boolean);
+      var all = [panel, img, go].filter(Boolean);
 
       // chaque animation est gardée et arrêtée nommément : killTweensOf ne coupait pas une entrée encore en attente
       // (délai de 0,3 s), qui finissait de monter après une sortie rapide (vidéo de Kevin, 01/12)
@@ -160,18 +149,16 @@
         gsap.set(lines, { autoAlpha: 0 });
         tw.push(gsap.to(panel, { clipPath: 'inset(0% 0 0% 0)', duration: 1, ease: 'expo.out' }));
         if (img) tw.push(gsap.to(img, { scale: 1.06, duration: 1.4, ease: 'power2.out' }));
-        if (lines.length) tw.push(gsap.to(lines, { autoAlpha: 1, duration: .8, ease: 'power1.out', stagger: .08, delay: .2 }));
-        goIn(.2 + lines.length * .08 + .1);
+        if (lines.length) tw.push(gsap.to(lines, { autoAlpha: 1, duration: 1.1, ease: 'sine.inOut', stagger: .22, delay: .35 }));
+        goIn(.35 + lines.length * .22 + .2);
       }
       function leave() {
         if (!open) return; open = false; it.removeAttribute('data-blog-open');
         stopAll();
         // l'extrait s'efface en fondu, le lien sort en roulant vers le haut, puis le volet repart
         if (lines.length) tw.push(gsap.to(lines, { autoAlpha: 0, duration: .4, ease: 'sine.inOut' }));
-        if (GL.length) tw.push(gsap.to(GL, { yPercent: -105, duration: .35, ease: 'power2.in', stagger: .008,
-          onComplete: function () { if (!open) { gsap.set(GL, { yPercent: 105 }); gsap.set(go, { visibility: 'hidden' }); } } }));
-        if (goIcon) tw.push(gsap.to(goIcon, { autoAlpha: 0, x: 6, duration: .3, ease: 'power2.in',
-          onComplete: function () { if (!open) gsap.set(goIcon, { x: -6 }); } }));
+        if (go) tw.push(gsap.to(go, { autoAlpha: 0, duration: .4, ease: 'sine.inOut',
+          onComplete: function () { if (!open) gsap.set(go, { y: 8 }); } }));
         // le volet repart vers le haut : son bas remonte
         tw.push(gsap.to(panel, { clipPath: 'inset(0% 0 100% 0)', duration: .8, ease: 'power3.inOut', delay: .12,
           onComplete: function () { if (!open) { gsap.set(panel, { clipPath: 'inset(100% 0 0% 0)' }); closed = true; } } }));
