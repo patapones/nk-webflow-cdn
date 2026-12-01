@@ -1,5 +1,5 @@
 /*!
- * Blog v1.11.0 · cartes « Comprendre avant de choisir » (L'Art du Regard, accueil) · module NK Studio créa
+ * Blog v1.12.0 · cartes « Comprendre avant de choisir » (L'Art du Regard, accueil) · module NK Studio créa
  * Montage : 13-webflow/blog-montage.md · fiche : 13-webflow/demo-blog/FICHE-WEBFLOW-BLOG.md · animation validée par Kevin le 07/11/2026
  *
  * Ciblage par attributs data-blog-* uniquement (aucune classe). Au survol d'une carte (souris) ou au focus clavier :
@@ -42,6 +42,9 @@
  * v1.11.0 (01/12, Kevin : sortie « plus rapide ») : sortie directe : volet et textes redescendent ensemble tout de suite
  * (0,5 s, power2.in ; textes 0,35 s), le flou s'efface en 0,3 s, délai avant la sortie ramené à 0,08 s ; une nouvelle
  * entrée repart de la position atteinte (timeline recalculée), sans saut.
+ * v1.12.0 (01/12, Kevin : numéros visibles dans le Designer pour Valérie) : le numéro est affiché par un compteur CSS
+ * (::before de [data-blog-roll="num"], réglé dans le Style panel) ; une fois le module lancé, il écrit le vrai texte
+ * (pour le roulement des lettres) et masque ce ::before, sans doublon.
  * Dépendances : GSAP (SplitText n'est plus nécessaire pour ce module).
  */
 (function () {
@@ -52,6 +55,8 @@
   var CSS = [
     ':where([data-blog-card]){position:relative;display:block;overflow:hidden}',
     '[data-blog-img]{transform-origin:50% 50%}',
+    /* numéro du Designer (compteur CSS) remplacé par le texte écrit par le module */
+    '[data-blog-ready] [data-blog-roll="num"]::before{content:none!important}',
     /* volet fermé par défaut ; il n'existe que sur un écran avec souris */
     '[data-blog-panel]{position:absolute;inset:0;transform:translate3d(0,100%,0)}',
     '@media (hover:none),(pointer:coarse){[data-blog-panel]{display:none}}',
