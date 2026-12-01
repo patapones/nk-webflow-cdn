@@ -1,5 +1,5 @@
 /*!
- * PrestationsHero v1.2.1 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * PrestationsHero v1.3.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (choix de Kevin du 02/12 : animation EN BOUCLE,
  * piste « envol » du 07/11, réf. vidéo Flying Media Scroll ; les photos s'effacent à l'approche des bords).
  *
@@ -26,6 +26,9 @@
  * v1.2.1 (02/12) : une photo sur trois naît près du centre et grossit jusqu'au flou de près (les autres s'effaçaient
  * au bord avant d'être assez proches) ; léger flou en approchant du bord. Testé en ligne : 9 photos visibles en
  * moyenne, gros plans jusqu'à 2,4× floutés jusqu'à ~4 px, aucune photo sur le paragraphe, pire image 11 ms.
+ * v1.3.0 (02/12, Kevin : trop de photos qui se chevauchent, l'œil part dans tous les sens) : moins de photos à la fois
+ * (7 desktop, 6 tablette, 5 mobile), départs espacés dans le temps, et chaque départ est choisi parmi 16 essais pour
+ * que sa trajectoire croise le moins possible celles des autres (simulation du voyage, 1.5rem d'écart souhaité).
  */
 (function () {
   'use strict';
@@ -67,7 +70,7 @@
     var all = stage ? [].slice.call(stage.querySelectorAll('[data-envol-photo]')) : [];
     if (!root || !stage || all.length < 3) { clearTimeout(safety); D.documentElement.classList.remove('nk-envol-wait'); return; }
 
-    var vw, vh, base, inFlight, fadeDist, zone, fadeTxt;
+    var vw, vh, base, inFlight, fadeDist, zone, fadeTxt, GAP;
     var txtEl = root.querySelector('[data-envol-text]');
     function measure() {
       var r = root.getBoundingClientRect();
@@ -75,7 +78,8 @@
       var rem = parseFloat(getComputedStyle(D.documentElement).fontSize) || 16;
       var w = W.innerWidth;
       base = (w >= 992 ? 13 : w >= 480 ? 9 : 6.5) * rem;      // largeur d'une photo « à hauteur » (z = 0)
-      inFlight = w >= 480 ? Math.min(11, all.length) : Math.min(8, all.length);
+      inFlight = Math.min(w >= 992 ? 7 : w >= 480 ? 6 : 5, all.length);   // moins de photos à la fois (Kevin, 02/12)
+      GAP = 1.5 * rem;                                      // espace souhaité entre deux photos
       fadeDist = Math.min(vw, vh) * 0.16;
       fadeTxt = 4 * rem;
       zone = null;
@@ -99,19 +103,44 @@
     /* mélange léger pour varier l'ordre d'apparition */
     for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
 
-    /* naissance répartie par quarts d'écran (jusqu'aux coins), centre plus aéré */
-    var quad = Math.floor(Math.random() * 4);
-    function dress(s) {
-      quad = (quad + 1 + (Math.random() < 0.3 ? 1 : 0)) % 4;
-      var sx = (quad & 1) ? 1 : -1, sy = (quad & 2) ? 1 : -1, nx, ny, tries = 0;
-      if (Math.random() < 0.3) {                 // une sur trois naît près du centre : elle grossit jusqu'à « l'œil »
-        nx = 0.03 + Math.random() * 0.15; ny = 0.03 + Math.random() * 0.13;
-      } else {
-        do { nx = 0.06 + Math.random() * 0.58; ny = 0.05 + Math.random() * 0.55; }   // elles filent ensuite vers les coins
-        while (nx < 0.22 && ny < 0.2 && ++tries < 4);
+    /* naissance : on essaie plusieurs départs et on garde celui dont la trajectoire croisera le moins les autres photos
+       (simulation sur la suite du voyage) ; jusqu'aux coins, centre aéré, une sur cinq près du centre (gros plan) */
+    function proj(nx, ny, w, h, t) {
+      var k = P / (P - (Z0 + (Z1 - Z0) * t));
+      var x = nx * vw / 2 * k / K0, y = ny * vh / 2 * k / K0, hw = w * k / 2, hh = h * k / 2;
+      return { l: x - hw, r: x + hw, t: y - hh, b: y + hh, a: 4 * hw * hh,
+               on: Math.min(vw / 2 - (Math.abs(x) + hw), vh / 2 - (Math.abs(y) + hh)) > -fadeDist * 0.35 };
+    }
+    function crowd(s, nx, ny, w, h) {
+      var score = 0, steps = [0, 0.08, 0.16, 0.26, 0.38, 0.52, 0.68];
+      for (var i = 0; i < slots.length; i++) {
+        var o = slots[i]; if (o === s || o.nx === undefined) continue;
+        for (var j = 0; j < steps.length; j++) {
+          var tc = s.t + steps[j], to = o.t + steps[j];
+          if (tc > 1 || to > 1 || tc < 0.12 || to < 0.12) continue;     // pas encore visibles ou déjà repartis
+          var a = proj(nx, ny, w, h, tc), b = proj(o.nx, o.ny, o.w, o.h, to);
+          if (!a.on || !b.on) continue;
+          var ow = Math.min(a.r, b.r) - Math.max(a.l, b.l), oh = Math.min(a.b, b.b) - Math.max(a.t, b.t);
+          if (ow > -GAP && oh > -GAP) score += (Math.max(ow, 0) + GAP) * (Math.max(oh, 0) + GAP) / Math.min(a.a, b.a);
+        }
       }
-      s.nx = sx * nx; s.ny = sy * ny;            // position à la naissance (fraction des demi-largeur / demi-hauteur)
-      s.f = 0.85 + Math.random() * 0.3;
+      return score;
+    }
+    function dress(s) {
+      var img = s.el;
+      var ar = (img.naturalWidth && img.naturalHeight) ? img.naturalHeight / img.naturalWidth : 1.26;
+      var best = null;
+      for (var c = 0; c < 16; c++) {
+        var a = Math.random() * Math.PI * 2, nx, ny, rr;
+        if (Math.random() < 0.2) rr = 0.04 + Math.random() * 0.12;      // près du centre : gros plan jusqu'à « l'œil »
+        else rr = 0.2 + Math.random() * 0.45;                            // elles filent ensuite vers les coins
+        nx = Math.cos(a) * rr * 1.15; ny = Math.sin(a) * rr;
+        var f = 0.85 + Math.random() * 0.3, w = base * f, sc = crowd(s, nx, ny, w, w * ar);
+        if (!best || sc < best.sc) best = { nx: nx, ny: ny, f: f, sc: sc };
+        if (sc === 0 && c >= 3) break;
+      }
+      s.nx = best.nx; s.ny = best.ny;            // position à la naissance (fraction des demi-largeur / demi-hauteur)
+      s.f = best.f;
       size(s);
     }
     function size(s) {
@@ -132,7 +161,7 @@
       slots = [];
       for (var k = 0; k < inFlight; k++) {
         var el = take(); if (!el) break;
-        var s = { el: el, t: (k + Math.random() * 0.6) / inFlight };   // flux déjà plein
+        var s = { el: el, t: (k + 0.3 + Math.random() * 0.3) / inFlight };   // flux déjà plein, départs régulièrement espacés
         dress(s); slots.push(s);
       }
     }
