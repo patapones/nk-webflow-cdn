@@ -1,5 +1,5 @@
 /*!
- * PrestationsHero v1.0.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * PrestationsHero v1.1.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (choix de Kevin du 02/12 : animation EN BOUCLE,
  * piste « envol » du 07/11, réf. vidéo Flying Media Scroll ; les photos s'effacent à l'approche des bords).
  *
@@ -15,6 +15,10 @@
  * Textes : entrée unique à l'ouverture. Trait « Faire défiler » : même boucle que l'accueil (courbe symétrique, 3,2 s).
  * Script hébergé « PrestationsHero », HEAD de la page (ni async ni defer) : masque les textes avant le premier affichage.
  * Aucune dépendance (requestAnimationFrame + Web Animations).
+ *
+ * v1.1.0 (02/12, retour de Kevin : petits défauts d'affichage des photos) : photos chargées tout de suite (plus de
+ * chargement différé « lazy » de Webflow) et jamais montrées avant d'être chargées ; leur format est recalculé au
+ * chargement sans les déplacer.
  */
 (function () {
   'use strict';
@@ -67,6 +71,13 @@
     measure();
 
     stage.classList.add('is-envol');
+    /* photos chargées tout de suite ; format recalculé à l'arrivée de l'image (sans déplacement) */
+    all.forEach(function (img) {
+      img.loading = 'eager';
+      if (!img.complete) img.addEventListener('load', function () {
+        slots.forEach(function (s) { if (s.el === img) size(s); });
+      });
+    });
     var pool = all.slice();
     /* mélange léger pour varier l'ordre d'apparition */
     for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
@@ -77,9 +88,13 @@
       var a = angle * Math.PI / 180;
       s.r = 0.33 + Math.random() * 0.17;          // distance au centre à z = 0 (fraction de l'écran)
       s.cx = Math.cos(a); s.cy = Math.sin(a);
+      s.f = 0.85 + Math.random() * 0.3;
+      size(s);
+    }
+    function size(s) {
       var img = s.el;
       var ar = (img.naturalWidth && img.naturalHeight) ? img.naturalHeight / img.naturalWidth : 1.26;
-      s.w = base * (0.85 + Math.random() * 0.3);
+      s.w = base * s.f;
       s.h = s.w * ar;
       img.style.width = s.w + 'px';
       img.style.height = s.h + 'px';
@@ -109,8 +124,8 @@
       var fin = clamp(s.t / 0.22, 0, 1);
       var edge = Math.min(vw / 2 - (Math.abs(x) + hw), vh / 2 - (Math.abs(y) + hh));
       var fout = clamp((edge + fadeDist * 0.35) / fadeDist, 0, 1);
-      var o = Math.min(fin, fout);
       var el = s.el;
+      var o = (el.complete && el.naturalWidth) ? Math.min(fin, fout) : 0;   // jamais une image pas encore chargée
       el.style.transform = 'translate3d(' + (x - s.w / 2).toFixed(2) + 'px,' + (y - s.h / 2).toFixed(2) + 'px,0) scale(' + k.toFixed(4) + ')';
       el.style.opacity = o.toFixed(3);
       var b = s.t < 0.3 ? BLUR0 * (1 - s.t / 0.3) : 0;
@@ -157,7 +172,7 @@
       clearTimeout(rt);
       rt = setTimeout(function () {
         var before = inFlight; measure();
-        if (inFlight !== before) makeSlots(); else slots.forEach(function (s) { dress(s); });
+        if (inFlight !== before) makeSlots(); else slots.forEach(size);
         slots.forEach(draw);
       }, 150);
     });
