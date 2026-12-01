@@ -1,5 +1,5 @@
 /*!
- * PrestationsHero v1.9.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * PrestationsHero v2.0.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (choix de Kevin du 02/12 : animation EN BOUCLE,
  * piste « envol » du 07/11, réf. vidéo Flying Media Scroll ; les photos s'effacent à l'approche des bords).
  *
@@ -60,6 +60,9 @@
  * seulement en sortant du héros ; trajets choisis pour ne pas traverser le paragraphe ; près de lui, la photo grossit
  * un peu moins (jusqu'à 40 %) pour passer à côté, ce qui garde le coin bas-gauche servi ; « Faire défiler » reste au-dessus
  * des photos ; voyage 7,5 s. Testé : aucune photo effacée avant le bord, 8 secteurs servis, aucune sur le texte.
+ * v2.0.0 (02/12, Kevin : elles doivent toutes apparaître au centre ; les grandes semblent changer de trajectoire avant
+ * de disparaître) : naissance au centre (derrière le titre), départ à vide au chargement (plus de photos posées en milieu
+ * de trajet), taille proportionnelle à la distance au centre (vrai zoom en ligne droite : plus de cassure au bord).
  */
 (function () {
   'use strict';
@@ -91,7 +94,8 @@
   var BLUR0 = 8;            // flou à la naissance (px)
   var NEAR = 1.15, BLURN = 7; // au-delà de cette taille, la photo redevient floue (trop près de l'œil)
   /* taille : toute petite à la naissance, elle grossit en approchant du bord, taille maximale au bord (Kevin, 02/12) */
-  var G0 = 0.24, G1 = 1.6, GPOW = 1.7;
+  var G0 = 0.22;             // taille à la naissance (toutes petites)
+  var RB0 = 0.11, RB1 = 0.2;  // distance de naissance au centre (0 = centre, 1 = bord) : au centre, derrière le titre
   var FADE = 0.9;           // durée minimale d'un fondu complet (s)
   var EASE_OUT = 'cubic-bezier(.22,1,.36,1)';
 
@@ -154,7 +158,8 @@
     /* taille : chaque photo naît petite (G0) et grossit selon le chemin parcouru depuis sa naissance jusqu'au bord */
     /* trajet : du point de naissance (r0) jusqu'au-delà du bord (REND), départ franc puis accélération douce */
     function pathR(r0, t) { var e = t * (A0 + (1 - A0) * t); return r0 + (REND - r0) * e; }
-    function gAt(r, r0, gk) { return G0 + G1 * (gk === undefined ? 1 : gk) * Math.pow(clamp((r - r0) / Math.max(1 - r0, 0.2), 0, 1), GPOW); }
+    /* taille proportionnelle à la distance au centre : un vrai zoom en ligne droite, sans cassure (gk < 1 : grossit moins) */
+    function gAt(r, r0, gk) { return G0 * (1 + (r / Math.max(r0, 0.05) - 1) * (gk === undefined ? 1 : gk)); }
     function proj(dx, dy, r0, w, h, t, gk) {
       var r = pathR(r0, t), x = dx * r * vw / 2, y = dy * r * vh / 2, g = gAt(r, r0, gk), hw = w * g / 2, hh = h * g / 2;
       var e = Math.min(vw / 2 - (Math.abs(x) + hw), vh / 2 - (Math.abs(y) + hh));
@@ -208,13 +213,8 @@
           /* naissance autour du titre (jamais derrière), à des distances variées, puis elles filent vers l'extérieur */
           var a = ((sec + 0.12 + Math.random() * 0.76) / SECT) * 2 * Math.PI - Math.PI, ca = Math.cos(a), sa = Math.sin(a);
           var f = 0.85 + Math.random() * 0.3, w = base * f, pw = w * G0 / 2, ph = pw * ar;
-          /* sortie du cadre du titre le long de ce rayon (depuis le centre du héros) */
-          var dx = ca * vw / 2, dy = sa * vh / 2, ux = 1e9, uy = 1e9;
-          if (Math.abs(dx) > 1e-3) ux = ((dx > 0 ? tcx + tbx + pw : tcx - tbx - pw)) / dx;
-          if (Math.abs(dy) > 1e-3) uy = ((dy > 0 ? tcy + tby + ph : tcy - tby - ph)) / dy;
-          var tc = Math.max(0.05, Math.min(ux > 0 ? ux : 1e9, uy > 0 ? uy : 1e9));
-          var rr = Math.random() < 0.35 ? tc * (0.2 + Math.random() * 0.6)       // un tiers part de derrière le titre (toutes petites)
-                                        : tc * (1.02 + Math.random() * 0.2);      // les autres au bord du titre : long trajet jusqu'aux bords
+          /* naissance au centre du héros (derrière le titre), toutes petites : elles en sortent et filent vers les bords */
+          var rr = RB0 + Math.random() * (RB1 - RB0);
           var nx = ca * rr, ny = sa * rr;
           var bx = Math.abs(vpx + nx * vw / 2) + pw, by = Math.abs(vpy + ny * vh / 2) + ph;
           if (bx > vw * 0.44 || by > vh * 0.44) {                // trop près du bord : on raccourcit
@@ -263,8 +263,8 @@
       slots = [];
       for (var k = 0; k < inFlight; k++) {
         var el = take(); if (!el) break;
-        var s = { el: el, t: (k + 0.3 + Math.random() * 0.3) / inFlight };   // flux déjà plein, départs régulièrement espacés
-        dress(s); slots.push(s);
+        var s = { el: el, t: 0, wait: true };              // départ à vide : toutes naissent au centre, l'une après l'autre
+        el.style.opacity = '0'; slots.push(s);
       }
     }
     makeSlots();
@@ -306,7 +306,7 @@
       return { o: o, out: (s.gone || s.t >= 1) && o <= 0.01 || s.t >= 1.2 };
     }
 
-    var last = 0, running = false, raf = 0, clock = 0, lastBirth = -99;
+    var last = 0, running = false, raf = 0, clock = 0, lastBirth = -99, births = 0;
     function frame(now) {
       raf = 0;
       if (!running) return;
@@ -316,7 +316,9 @@
       for (var n = 0; n < slots.length; n++) {
         var s = slots[n];
         if (s.wait) {                                        // en attente : un seul départ à la fois, régulièrement espacés
-          if (clock - lastBirth >= birthGap) { s.wait = false; lastBirth = clock; s.t = 0; s.o = 0; dress(s); draw(s, 0); }
+          if (clock - lastBirth >= (births < inFlight ? 0.35 : birthGap)) {   // premiers départs rapprochés, puis réguliers
+            s.wait = false; lastBirth = clock; births++; s.t = 0; s.o = 0; dress(s); draw(s, 0);
+          }
           continue;
         }
         s.t += dt / LIFE;
@@ -336,7 +338,7 @@
     }
 
     /* premier affichage : image 0 du flux, puis entrée */
-    slots.forEach(function (s) { draw(s); });
+    slots.forEach(function (s) { if (!s.wait) draw(s); });
     var visible = true, onScreen = true;
     function sync() { run(visible && onScreen); }
     if ('IntersectionObserver' in W) {
@@ -348,8 +350,8 @@
       clearTimeout(rt);
       rt = setTimeout(function () {
         var before = inFlight; measure();
-        if (inFlight !== before) makeSlots(); else slots.forEach(size);
-        slots.forEach(function (s) { draw(s); });
+        if (inFlight !== before) makeSlots(); else slots.forEach(function (s) { if (!s.wait) size(s); });
+        slots.forEach(function (s) { if (!s.wait) draw(s); });
       }, 150);
     });
     sync();
