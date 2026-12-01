@@ -184,6 +184,7 @@
       s.nx = best.nx; s.ny = best.ny;            // position à la naissance (fraction des demi-largeur / demi-hauteur)
       s.r0 = rad0(s.nx, s.ny, s.t);
       s.r1 = undefined;                          // distance au centre au moment où elle devient visible
+      s.gone = false;
       s.f = best.f;
       size(s);
     }
@@ -236,6 +237,7 @@
       else s.o += clamp(target - s.o, -dt / FADE, dt / FADE);
       var o = s.o;
       if (s.r1 === undefined && o > 0.05) s.r1 = radNow;
+      else if (s.r1 !== undefined && o < 0.02 && target < 0.02) s.gone = true;   // effacée une fois : elle ne revient pas, elle repart
       el.style.transform = 'translate3d(' + (x - s.w / 2).toFixed(2) + 'px,' + (y - s.h / 2).toFixed(2) + 'px,0) scale(' + g.toFixed(4) + ')';
       el.style.opacity = o.toFixed(3);
       var far = s.t < 0.25 ? BLUR0 * (1 - s.t / 0.25) : 0;   // profondeur de champ : floue au loin…
@@ -244,7 +246,7 @@
       if (b > 0.05) { el.style.filter = 'blur(' + b.toFixed(2) + 'px)'; s.blur = true; }
       else if (s.blur) { el.style.filter = 'none'; s.blur = false; }
       el.style.zIndex = String(Math.round(s.t * 100));
-      return { o: o, out: (s.t >= 1 || (s.t > 0.3 && fout <= 0)) && o <= 0.01 };
+      return { o: o, out: (s.gone || s.t >= 1 || (s.t > 0.3 && fout <= 0)) && o <= 0.01 };
     }
 
     var last = 0, running = false, raf = 0;
