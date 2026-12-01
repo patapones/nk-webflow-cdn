@@ -53,7 +53,7 @@
   var K0 = P / (P - Z0);    // échelle à la naissance
   var LIFE = 7;             // durée d'un voyage (s)
   var BLUR0 = 8;            // flou au loin, à la naissance (px)
-  var NEAR = 1.5, BLURN = 6; // au-delà de cette échelle, la photo redevient floue (trop près de l'œil), jusqu'à BLURN px
+  var NEAR = 1.0, BLURN = 6; // au-delà de cette échelle, la photo redevient floue (trop près de l'œil), jusqu'à BLURN px
   var EASE_OUT = 'cubic-bezier(.22,1,.36,1)';
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -150,7 +150,7 @@
       el.style.transform = 'translate3d(' + (x - s.w / 2).toFixed(2) + 'px,' + (y - s.h / 2).toFixed(2) + 'px,0) scale(' + k.toFixed(4) + ')';
       el.style.opacity = o.toFixed(3);
       var far = s.t < 0.25 ? BLUR0 * (1 - s.t / 0.25) : 0;   // profondeur de champ : floue au loin…
-      var near = k > NEAR ? Math.min(BLURN, (k - NEAR) * 4) : 0; // … nette à mi-distance, floue trop près
+      var near = k > NEAR ? Math.min(BLURN, (k - NEAR) * 5) : 0; // … nette à mi-distance, floue trop près
       var b = Math.max(far, near);
       if (b > 0.05) { el.style.filter = 'blur(' + b.toFixed(2) + 'px)'; s.blur = true; }
       else if (s.blur) { el.style.filter = 'none'; s.blur = false; }
