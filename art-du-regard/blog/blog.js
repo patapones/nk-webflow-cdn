@@ -1,5 +1,5 @@
 /*!
- * Blog v1.1.0 · cartes « Comprendre avant de choisir » (L'Art du Regard, accueil) · module NK Studio créa
+ * Blog v1.2.0 · cartes « Comprendre avant de choisir » (L'Art du Regard, accueil) · module NK Studio créa
  * Montage : 13-webflow/blog-montage.md · fiche : 13-webflow/demo-blog/FICHE-WEBFLOW-BLOG.md · animation validée par Kevin le 07/11/2026
  *
  * Ciblage par attributs data-blog-* uniquement (aucune classe). Au survol d'une carte (souris) ou au focus clavier :
@@ -14,6 +14,9 @@
  * v1.1.0 (01/12, vidéo de Kevin) : survol déclenché par la photo et le titre seulement (plus la colonne numéro /
  * catégorie), avec 0,12 s de tolérance pour passer de l'un à l'autre ; animations gardées et arrêtées nommément ; sortie rapide avant la fin de l'entrée : les lignes encore en dessous redescendent
  * au lieu de traverser leur place visible ; une nouvelle entrée repart toujours du bas.
+ * v1.2.0 (01/12, Kevin) : retour sur la carte pendant la disparition : l'animation repart à l'envers depuis
+ * l'état en cours (lignes qui reviennent en place, sans disparaître ni attendre) ; l'entrée complète ne se joue
+ * que depuis un volet entièrement refermé.
  * Dépendances : GSAP + SplitText (réglages GSAP du site).
  */
 (function () {
@@ -109,19 +112,28 @@
 
       // chaque animation est gardée et arrêtée nommément : killTweensOf ne coupait pas une entrée encore en attente
       // (délai de 0,3 s), qui finissait de monter après une sortie rapide (vidéo de Kevin, 01/12)
-      var tw = [], tLeave = null;
+      var tw = [], tLeave = null, closed = true;   // closed : volet entièrement refermé (fin de la sortie)
       function stopAll() { tw.forEach(function (t) { t.kill(); }); tw = []; }
       function enter() {
         if (tLeave) { clearTimeout(tLeave); tLeave = null; }
         if (open) return; open = true; it.setAttribute('data-blog-open', '');
         if (!roll.isActive()) roll.restart();
         stopAll();
-        // une ligne interrompue pendant sa sortie (au-dessus) repart d'en bas : jamais de traversée à l'envers
-        lines.forEach(function (l) { if (gsap.getProperty(l, 'yPercent') < 0) gsap.set(l, { yPercent: 105 }); });
+        if (!closed) {
+          // retour pendant la disparition : on repart à l'envers depuis l'état en cours, sans attente
+          tw.push(gsap.to(panel, { clipPath: 'inset(0% 0 0% 0)', duration: .5, ease: SOFT }));
+          if (img) tw.push(gsap.to(img, { scale: 1.06, duration: 1, ease: SOFT }));
+          if (lines.length) tw.push(gsap.to(lines, { yPercent: 0, duration: .5, ease: SOFT, stagger: .04 }));
+          if (go) tw.push(gsap.to(go, { autoAlpha: 1, y: 0, duration: .4, ease: SOFT }));
+          return;
+        }
+        closed = false;
+        // entrée complète depuis un volet fermé : les lignes partent toujours d'en bas
+        lines.forEach(function (l) { gsap.set(l, { yPercent: 105 }); });
         tw.push(gsap.to(panel, { clipPath: 'inset(0% 0 0% 0)', duration: .75, ease: EASE }));
         if (img) tw.push(gsap.to(img, { scale: 1.06, duration: 1.2, ease: SOFT }));
         if (lines.length) tw.push(gsap.to(lines, { yPercent: 0, duration: .7, ease: SOFT, stagger: .06, delay: .3 }));
-        if (go) tw.push(gsap.to(go, { autoAlpha: 1, y: 0, duration: .5, ease: SOFT, delay: .55 }));
+        if (go) { gsap.set(go, { autoAlpha: 0, y: 8 }); tw.push(gsap.to(go, { autoAlpha: 1, y: 0, duration: .5, ease: SOFT, delay: .55 })); }
       }
       function leave() {
         if (!open) return; open = false; it.removeAttribute('data-blog-open');
@@ -135,7 +147,7 @@
         if (go) tw.push(gsap.to(go, { autoAlpha: 0, y: -6, duration: .3, ease: 'power2.in' }));
         // le volet repart vers le haut : son bas remonte
         tw.push(gsap.to(panel, { clipPath: 'inset(0% 0 100% 0)', duration: .7, ease: EASE, delay: .15,
-          onComplete: function () { if (!open) gsap.set(panel, { clipPath: 'inset(100% 0 0% 0)' }); } }));
+          onComplete: function () { if (!open) { gsap.set(panel, { clipPath: 'inset(100% 0 0% 0)' }); closed = true; } } }));
         if (img) tw.push(gsap.to(img, { scale: 1, duration: 1.2, ease: SOFT }));
       }
       // sortie différée de 0,12 s : passer de la photo au titre (ou l'inverse) ne referme pas le volet
