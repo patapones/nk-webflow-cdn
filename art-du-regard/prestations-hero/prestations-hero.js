@@ -64,7 +64,7 @@
     var all = stage ? [].slice.call(stage.querySelectorAll('[data-envol-photo]')) : [];
     if (!root || !stage || all.length < 3) { clearTimeout(safety); D.documentElement.classList.remove('nk-envol-wait'); return; }
 
-    var vw, vh, base, inFlight, fadeDist, txt, fadeTxt;
+    var vw, vh, base, inFlight, fadeDist, zone, fadeTxt;
     var txtEl = root.querySelector('[data-envol-text]');
     function measure() {
       var r = root.getBoundingClientRect();
@@ -75,10 +75,10 @@
       inFlight = w >= 480 ? Math.min(11, all.length) : Math.min(8, all.length);
       fadeDist = Math.min(vw, vh) * 0.16;
       fadeTxt = 4 * rem;
-      txt = null;
+      zone = null;
       if (txtEl) {                                           // zone du paragraphe, depuis le centre du héros
         var b = txtEl.getBoundingClientRect(), pad = 1.5 * rem;
-        txt = { l: b.left - r.left - vw / 2 - pad, r: b.right - r.left - vw / 2 + pad,
+        zone = { l: b.left - r.left - vw / 2 - pad, r: b.right - r.left - vw / 2 + pad,
                 t: b.top - r.top - vh / 2 - pad, b: b.bottom - r.top - vh / 2 + pad };
       }
     }
@@ -101,8 +101,8 @@
     function dress(s) {
       quad = (quad + 1 + (Math.random() < 0.3 ? 1 : 0)) % 4;
       var sx = (quad & 1) ? 1 : -1, sy = (quad & 2) ? 1 : -1, nx, ny, tries = 0;
-      do { nx = 0.1 + Math.random() * 0.82; ny = 0.08 + Math.random() * 0.84; }
-      while (nx < 0.34 && ny < 0.3 && ++tries < 4);
+      do { nx = 0.06 + Math.random() * 0.58; ny = 0.05 + Math.random() * 0.55; }   // elles filent ensuite vers les coins
+      while (nx < 0.22 && ny < 0.2 && ++tries < 4);
       s.nx = sx * nx; s.ny = sy * ny;            // position à la naissance (fraction des demi-largeur / demi-hauteur)
       s.f = 0.85 + Math.random() * 0.3;
       size(s);
@@ -142,8 +142,8 @@
       var fout = clamp((edge + fadeDist * 0.35) / fadeDist, 0, 1);
       var el = s.el;
       var ftx = 1;
-      if (txt) {                                             // s'efface en approchant du paragraphe
-        var gap = Math.max(txt.l - (x + hw), (x - hw) - txt.r, txt.t - (y + hh), (y - hh) - txt.b);
+      if (zone) {                                             // s'efface en approchant du paragraphe
+        var gap = Math.max(zone.l - (x + hw), (x - hw) - zone.r, zone.t - (y + hh), (y - hh) - zone.b);
         ftx = clamp(gap / fadeTxt, 0, 1);
       }
       var o = (el.complete && el.naturalWidth) ? Math.min(fin, fout, ftx) : 0;   // jamais une image pas encore chargée
