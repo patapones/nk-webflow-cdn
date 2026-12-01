@@ -1,5 +1,5 @@
 /*!
- * PrestationsHero v2.0.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * PrestationsHero v2.1.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (choix de Kevin du 02/12 : animation EN BOUCLE,
  * piste « envol » du 07/11, réf. vidéo Flying Media Scroll ; les photos s'effacent à l'approche des bords).
  *
@@ -64,6 +64,10 @@
  * de disparaître) : naissance au centre (derrière le titre), départ à vide au chargement (plus de photos posées en milieu
  * de trajet), taille proportionnelle à la distance au centre (vrai zoom en ligne droite : plus de cassure au bord) ;
  * dès qu'une photo arrive à proximité du bord (2rem), elle lance sa disparition (fondu de 0,8 s en continuant sa course).
+ * v2.1.0 (02/12, Kevin : éviter le chevauchement des images) : le chevauchement n'est plus seulement évité « au mieux »,
+ * il est interdit. Avant chaque départ, tout le voyage visible de la nouvelle photo (de la naissance à la fin de son fondu
+ * de sortie) est simulé contre celui de chaque photo en vol : au moindre contact (marge de 0.75rem, flou compris), le
+ * départ est écarté. Si aucun départ n'est possible, la photo attend un instant au lieu de partir sur une autre.
  */
 (function () {
   'use strict';
@@ -108,7 +112,7 @@
     var all = stage ? [].slice.call(stage.querySelectorAll('[data-envol-photo]')) : [];
     if (!root || !stage || all.length < 3) { clearTimeout(safety); D.documentElement.classList.remove('nk-envol-wait'); return; }
 
-    var birthGap = 1, edgeNear = 32, tcx = 0, tcy = 0, vw, vh, base, inFlight, fadeDist, zone, fadeTxt, GAP, vpx = 0, vpy = 0, tbx = 0, tby = 0;
+    var birthGap = 1, edgeNear = 32, HARD = 12, tcx = 0, tcy = 0, vw, vh, base, inFlight, fadeDist, zone, fadeTxt, GAP, vpx = 0, vpy = 0, tbx = 0, tby = 0;
     var ttlEl = root.querySelector('[data-envol-heading]');
     var txtEl = root.querySelector('[data-envol-text]');
     var scrEl = root.querySelector('[data-envol-scroll]');
@@ -122,6 +126,7 @@
       inFlight = Math.min(w >= 992 ? 6 : w >= 480 ? 5 : 4, all.length);   // peu de photos à la fois (Kevin, 02/12)
       birthGap = LIFE * 0.7 / inFlight;                     // écart minimal entre deux départs (s)   // moins de photos à la fois (Kevin, 02/12)
       GAP = 2.5 * rem;                                      // espace souhaité entre deux photos
+      HARD = 0.75 * rem;                                    // espace minimal : en dessous, le départ est refusé
       fadeDist = Math.min(vw, vh) * 0.16;
       fadeTxt = 1.5 * rem;
       edgeNear = 2 * rem;                                   // la disparition commence à cette distance du bord
@@ -165,25 +170,32 @@
     function proj(dx, dy, r0, w, h, t, gk) {
       var r = pathR(r0, t), x = dx * r * vw / 2, y = dy * r * vh / 2, g = gAt(r, r0, gk), hw = w * g / 2, hh = h * g / 2;
       var e = Math.min(vw / 2 - (Math.abs(x) + hw), vh / 2 - (Math.abs(y) + hh));
-      return { l: x - hw, r: x + hw, t: y - hh, b: y + hh, a: 4 * hw * hh, on: r < 1.05, in: e > 0, rr: r };
+      return { l: x - hw, r: x + hw, t: y - hh, b: y + hh, a: 4 * hw * hh, on: r < 1.05, in: e > 0, rr: r, e: e };
+    }
+    /* fin de présence à l'écran : moment où elle arrive près du bord + durée du fondu de sortie */
+    function tEndOf(dx, dy, r0, w, h, gk) {
+      for (var t = 0; t < 1; t += 0.01) if (proj(dx, dy, r0, w, h, t, gk).e <= edgeNear) return Math.min(1.2, t + FADE / LIFE);
+      return 1.2;
     }
     function crowd(s, dx, dy, r0, w, h, gk) {
-      var score = 0, steps = [0, 0.06, 0.12, 0.18, 0.26, 0.34, 0.44, 0.56, 0.7];
+      var score = 0;
       /* le trajet ne doit pas traverser le texte ni les mentions (sinon la photo s'effacerait en route) */
       for (var q = 0.1; q <= 0.91; q += 0.08) {
         var c = proj(dx, dy, r0, w, h, Math.max(q, s.t), gk);
         if (c.rr > 1.05) break;
         if (zones.some(function (zz) { return c.r > zz.l - fadeTxt && c.l < zz.r + fadeTxt && c.b > zz.t - fadeTxt && c.t < zz.b + fadeTxt; })) return Infinity;
       }
+      /* chevauchement interdit : tout le voyage visible des deux photos est simulé pas à pas (Kevin, 02/12) */
+      var te = tEndOf(dx, dy, r0, w, h, gk), H = 0.012;
       for (var i = 0; i < slots.length; i++) {
-        var o = slots[i]; if (o === s || o.wait || o.dx === undefined) continue;
-        for (var j = 0; j < steps.length; j++) {
-          var tc = s.t + steps[j], to = o.t + steps[j];
-          if (tc > 1 || to > 1 || tc < 0.1 || to < 0.1) continue;
-          var a = proj(dx, dy, r0, w, h, tc, gk), b = proj(o.dx, o.dy, o.r0, o.w, o.h, to, o.gk);
-          if (!a.on || !b.on) continue;
-          var ow = Math.min(a.r, b.r) - Math.max(a.l, b.l), oh = Math.min(a.b, b.b) - Math.max(a.t, b.t);
-          if (ow > -GAP && oh > -GAP) score += (Math.max(ow, 0) + GAP) * (Math.max(oh, 0) + GAP) / Math.min(a.a, b.a);
+        var o = slots[i]; if (o === s || o.wait || o.dx === undefined || o.gone) continue;
+        var oe = o.tEnd; if (o.touch) oe = Math.min(oe, o.t + (o.o || 0) * FADE / LIFE + 0.01);
+        var n = Math.min(te, oe - o.t);
+        for (var k = 0; k * H <= n; k++) {
+          var a = proj(dx, dy, r0, w, h, k * H, gk), b = proj(o.dx, o.dy, o.r0, o.w, o.h, o.t + k * H, o.gk);
+          var gap = Math.max(a.l - b.r, b.l - a.r, a.t - b.b, b.t - a.b);
+          if (gap < HARD) return Infinity;
+          if (gap < GAP) score += (GAP - gap) / GAP;
         }
       }
       return score;
@@ -208,7 +220,7 @@
       });
       if (lastSect >= 0) count[lastSect] += 0.5;               // pas deux départs de suite au même endroit
       order.sort(function (p, q) { return (count[p] - count[q]) || (Math.random() - 0.5); });
-      var best = null, spare = null;
+      var best = null;
       for (var si = 0; si < SECT && !best; si++) {             // le secteur le moins rempli d'abord ; on n'en change que s'il est impossible
         var sec = order[si], cand = null;
         for (var c = 0; c < 10; c++) {
@@ -219,11 +231,7 @@
           var rr = RB0 + Math.random() * (RB1 - RB0);
           var nx = ca * rr, ny = sa * rr;
           var bx = Math.abs(vpx + nx * vw / 2) + pw, by = Math.abs(vpy + ny * vh / 2) + ph;
-          if (bx > vw * 0.44 || by > vh * 0.44) {                // trop près du bord : on raccourcit
-            rr = tc * 1.04; nx = ca * rr; ny = sa * rr;
-            bx = Math.abs(vpx + nx * vw / 2) + pw; by = Math.abs(vpy + ny * vh / 2) + ph;
-            if (bx > vw * 0.46 || by > vh * 0.46) { if (!spare) spare = { nx: nx, ny: ny, f: f, sc: 1e9, sec: sec }; continue; }
-          }
+          if (bx > vw * 0.44 || by > vh * 0.44) continue;        // trop près du bord (très petit écran) : écarté
           var px = vpx + nx * vw / 2, py = vpy + ny * vh / 2;
           var born = zones.some(function (zz) { return px + pw > zz.l && px - pw < zz.r && py + ph > zz.t && py - ph < zz.b; });
           if (born) continue;                                 // jamais une naissance sur le texte ou « Faire défiler »
@@ -231,13 +239,13 @@
           /* près du paragraphe, la photo grossit un peu moins pour passer à côté (le coin reste servi) */
           var gk = 1, sc = Infinity, GKS = [1, 0.75, 0.55, 0.4];
           for (var gi = 0; gi < GKS.length && sc === Infinity; gi++) { gk = GKS[gi]; sc = crowd(s, nx / m, ny / m, m, w, w * ar, gk); }
-          if (sc === Infinity) { if (!spare) spare = { nx: nx, ny: ny, f: f, sc: 1e9, sec: sec, gk: 0.4 }; continue; }   // trajet vers le texte : écarté
+          if (sc === Infinity) continue;                      // trajet vers le texte ou contact avec une autre photo : écarté
           sc += (1 - gk) * 2;                                 // à égalité, on préfère une photo qui grossit pleinement
           if (!cand || sc < cand.sc) cand = { nx: nx, ny: ny, f: f, sc: sc, sec: sec, gk: gk };
         }
         if (cand) best = cand;
       }
-      if (!best) best = spare || { nx: 0.1, ny: -0.1, f: 1, sc: 1e9, sec: 0 };
+      if (!best) return false;                              // aucun départ sans contact : la photo attend un instant
       lastSect = best.sec;
       var bm = Math.max(Math.abs(best.nx), Math.abs(best.ny), 0.02);
       s.dx = best.nx / bm; s.dy = best.ny / bm;  // direction (bord = 1 sur l'axe dominant)
@@ -246,6 +254,8 @@
       s.gone = false; s.fading = false; s.peak = 0; s.cap = undefined; s.touch = false;
       s.f = best.f;
       size(s);
+      s.tEnd = tEndOf(s.dx, s.dy, s.r0, s.w, s.h, s.gk);
+      return true;
     }
     function size(s) {
       var img = s.el;
@@ -310,7 +320,7 @@
       return { o: o, out: (s.gone || s.t >= 1) && o <= 0.01 || s.t >= 1.2 };
     }
 
-    var last = 0, running = false, raf = 0, clock = 0, lastBirth = -99, births = 0;
+    var last = 0, running = false, raf = 0, clock = 0, lastBirth = -99, births = 0, nextTry = 0;
     function frame(now) {
       raf = 0;
       if (!running) return;
@@ -320,8 +330,10 @@
       for (var n = 0; n < slots.length; n++) {
         var s = slots[n];
         if (s.wait) {                                        // en attente : un seul départ à la fois, régulièrement espacés
-          if (clock - lastBirth >= (births < inFlight ? 0.35 : birthGap)) {   // premiers départs rapprochés, puis réguliers
-            s.wait = false; lastBirth = clock; births++; s.t = 0; s.o = 0; dress(s); draw(s, 0);
+          if (clock >= nextTry && clock - lastBirth >= (births < inFlight ? 0.35 : birthGap)) {   // premiers départs rapprochés, puis réguliers
+            s.t = 0; s.o = 0;
+            if (dress(s)) { s.wait = false; lastBirth = clock; births++; draw(s, 0); }
+            else nextTry = clock + 0.12;                       // aucun départ sans contact : nouvel essai un peu plus tard
           }
           continue;
         }
