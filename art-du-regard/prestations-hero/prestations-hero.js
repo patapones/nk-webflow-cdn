@@ -124,7 +124,7 @@
         tbx = hb.width / 2 + m; tby = hb.height / 2 + m;     // cadre autour du titre : les photos naissent au-delà
       }
       zones = [];                                            // zones à garder dégagées : paragraphe, « Faire défiler »
-      [txtEl, scrEl].forEach(function (z) {
+      [txtEl].forEach(function (z) {                         // « Faire défiler » reste au-dessus des photos (pas une zone : sinon la gauche serait fermée)
         if (!z) return;
         var b = z.getBoundingClientRect(), pad = 1 * rem;
         if (!b.width) return;
