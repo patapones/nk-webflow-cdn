@@ -1,5 +1,5 @@
 /*!
- * PrestationsHero v1.6.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * PrestationsHero v1.7.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (choix de Kevin du 02/12 : animation EN BOUCLE,
  * piste « envol » du 07/11, réf. vidéo Flying Media Scroll ; les photos s'effacent à l'approche des bords).
  *
@@ -43,6 +43,9 @@
  * verrouillé) ; « Faire défiler » gardé dégagé comme le paragraphe ; 6 / 5 / 4 photos en vol, 2.5rem d'écart souhaité.
  * Testé en ligne (desktop, 834, 600, 390) : apparition à 90-120 px (desktop), présence ≥ 3,4 s, aucune photo sur le
  * titre, le texte ni « Faire défiler », chevauchements francs ~0,1 par image, pire image 11 ms.
+ * v1.7.0 (02/12, Kevin : trop de photos partent à droite, peu à gauche, en haut, en bas ; trop de chevauchements) :
+ * départs équilibrés tout autour du titre (8 secteurs : on vise d'abord ceux qui sont vides, jamais deux fois de suite le
+ * même), naissances à des distances plus variées, chevauchement toujours évité par simulation.
  */
 (function () {
   'use strict';
@@ -172,23 +175,47 @@
       }
       return score;
     }
+    /* secteur (8 parts autour du titre) d'une position à l'écran */
+    var SECT = 8, lastSect = -1;
+    function sectorOf(x, y) {
+      var a = Math.atan2((y - vpy) / (vh / 2), (x - vpx) / (vw / 2));
+      return Math.floor(((a + Math.PI) / (2 * Math.PI)) * SECT) % SECT;
+    }
     function dress(s) {
       var img = s.el;
       var ar = (img.naturalWidth && img.naturalHeight) ? img.naturalHeight / img.naturalWidth : 1.26;
+      /* équilibre : on compte les photos déjà en vol dans chaque secteur et on vise d'abord les secteurs vides
+         (haut, bas, gauche, droite, diagonales), pour que les départs se répartissent tout autour */
+      var count = [], order = [], i;
+      for (i = 0; i < SECT; i++) { count.push(0); order.push(i); }
+      slots.forEach(function (o) {
+        if (o === s || o.nx === undefined) return;
+        var k = P / (P - (Z0 + (Z1 - Z0) * Math.min(o.t, 1.1)));
+        count[sectorOf(vpx + o.nx * vw / 2 * k / K0, vpy + o.ny * vh / 2 * k / K0)]++;
+      });
+      if (lastSect >= 0) count[lastSect] += 0.5;               // pas deux départs de suite au même endroit
+      order.sort(function (p, q) { return (count[p] - count[q]) || (Math.random() - 0.5); });
       var best = null, spare = null;
-      for (var c = 0; c < 24; c++) {
-        /* effet tunnel : naissance juste autour du titre (jamais derrière), puis elles filent vers l'extérieur */
-        var a = Math.random() * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-        var f = 0.85 + Math.random() * 0.3, w = base * f, pw = w * G0 / 2, ph = pw * ar;
-        var tc = Math.min((tbx + pw) / Math.max(Math.abs(ca) * vw / 2, 1e-3), (tby + ph) / Math.max(Math.abs(sa) * vh / 2, 1e-3));
-        var rr = tc * (1.03 + Math.random() * 0.3), nx = ca * rr, ny = sa * rr;
-        var bx = Math.abs(vpx + nx * vw / 2) + pw, by = Math.abs(vpy + ny * vh / 2) + ph;
-        if (bx > vw * 0.42 || by > vh * 0.42) { if (!spare) spare = { nx: nx, ny: ny, f: f, sc: 1e9 }; continue; }   // trop près du bord
-        var sc = crowd(s, nx, ny, w, w * ar);
-        if (!best || sc < best.sc) best = { nx: nx, ny: ny, f: f, sc: sc };
-        if (sc === 0 && c >= 3) break;
+      for (var si = 0; si < SECT && !(best && best.sc < 0.6); si++) {
+        var sec = order[si];
+        for (var c = 0; c < 5; c++) {
+          /* naissance autour du titre (jamais derrière), à des distances variées, puis elles filent vers l'extérieur */
+          var a = ((sec + 0.12 + Math.random() * 0.76) / SECT) * 2 * Math.PI - Math.PI, ca = Math.cos(a), sa = Math.sin(a);
+          var f = 0.85 + Math.random() * 0.3, w = base * f, pw = w * G0 / 2, ph = pw * ar;
+          var tc = Math.min((tbx + pw) / Math.max(Math.abs(ca) * vw / 2, 1e-3), (tby + ph) / Math.max(Math.abs(sa) * vh / 2, 1e-3));
+          var rr = tc * (1.05 + Math.random() * 0.55), nx = ca * rr, ny = sa * rr;
+          var bx = Math.abs(vpx + nx * vw / 2) + pw, by = Math.abs(vpy + ny * vh / 2) + ph;
+          if (bx > vw * 0.44 || by > vh * 0.44) {                // trop près du bord : on raccourcit
+            rr = tc * 1.04; nx = ca * rr; ny = sa * rr;
+            bx = Math.abs(vpx + nx * vw / 2) + pw; by = Math.abs(vpy + ny * vh / 2) + ph;
+            if (bx > vw * 0.46 || by > vh * 0.46) { if (!spare) spare = { nx: nx, ny: ny, f: f, sc: 1e9, sec: sec }; continue; }
+          }
+          var sc = crowd(s, nx, ny, w, w * ar) + count[sec] * 1.5;
+          if (!best || sc < best.sc) best = { nx: nx, ny: ny, f: f, sc: sc, sec: sec };
+        }
       }
       if (!best) best = spare;
+      lastSect = best.sec;
       s.nx = best.nx; s.ny = best.ny;            // position à la naissance (fraction des demi-largeur / demi-hauteur)
       s.r0 = rad0(s.nx, s.ny, s.t);
       s.r1 = undefined;                          // distance au centre au moment où elle devient visible
