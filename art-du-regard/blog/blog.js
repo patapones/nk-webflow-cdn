@@ -11,8 +11,8 @@
  *
  * v1.0.0 (01/12) : version autonome du module du 07/11 (plus de stack-base.js) : démarrage seul, gsap.matchMedia
  * (mouvement réduit = pas d'animation de survol), attente des polices pour SplitText, nettoyage complet.
- * v1.1.0 (01/12, vidéo de Kevin) : seule la PHOTO déclenche le survol à la souris (plus la colonne numéro /
- * catégorie ni le texte) ; sortie rapide avant la fin de l'entrée : les lignes encore en dessous redescendent
+ * v1.1.0 (01/12, vidéo de Kevin) : survol déclenché par la photo et le titre seulement (plus la colonne numéro /
+ * catégorie), avec 0,12 s de tolérance pour passer de l'un à l'autre ; animations gardées et arrêtées nommément ; sortie rapide avant la fin de l'entrée : les lignes encore en dessous redescendent
  * au lieu de traverser leur place visible ; une nouvelle entrée repart toujours du bas.
  * Dépendances : GSAP + SplitText (réglages GSAP du site).
  */
@@ -107,43 +107,51 @@
       if (go) gsap.set(go, { autoAlpha: 0, y: 8 });
       var all = [panel, img, go].filter(Boolean);
 
+      // chaque animation est gardée et arrêtée nommément : killTweensOf ne coupait pas une entrée encore en attente
+      // (délai de 0,3 s), qui finissait de monter après une sortie rapide (vidéo de Kevin, 01/12)
+      var tw = [], tLeave = null;
+      function stopAll() { tw.forEach(function (t) { t.kill(); }); tw = []; }
       function enter() {
+        if (tLeave) { clearTimeout(tLeave); tLeave = null; }
         if (open) return; open = true; it.setAttribute('data-blog-open', '');
         if (!roll.isActive()) roll.restart();
-        gsap.killTweensOf(all); gsap.killTweensOf(lines);   // annule une fermeture encore en attente (leçon du 07/11)
+        stopAll();
         // une ligne interrompue pendant sa sortie (au-dessus) repart d'en bas : jamais de traversée à l'envers
         lines.forEach(function (l) { if (gsap.getProperty(l, 'yPercent') < 0) gsap.set(l, { yPercent: 105 }); });
-        gsap.to(panel, { clipPath: 'inset(0% 0 0% 0)', duration: .75, ease: EASE });
-        if (img) gsap.to(img, { scale: 1.06, duration: 1.2, ease: SOFT });
-        gsap.to(lines, { yPercent: 0, duration: .7, ease: SOFT, stagger: .06, delay: .3 });
-        if (go) gsap.to(go, { autoAlpha: 1, y: 0, duration: .5, ease: SOFT, delay: .55 });
+        tw.push(gsap.to(panel, { clipPath: 'inset(0% 0 0% 0)', duration: .75, ease: EASE }));
+        if (img) tw.push(gsap.to(img, { scale: 1.06, duration: 1.2, ease: SOFT }));
+        if (lines.length) tw.push(gsap.to(lines, { yPercent: 0, duration: .7, ease: SOFT, stagger: .06, delay: .3 }));
+        if (go) tw.push(gsap.to(go, { autoAlpha: 1, y: 0, duration: .5, ease: SOFT, delay: .55 }));
       }
       function leave() {
         if (!open) return; open = false; it.removeAttribute('data-blog-open');
-        gsap.killTweensOf(all); gsap.killTweensOf(lines);
+        stopAll();
         // lignes déjà montées : elles sortent par le haut ; lignes encore en dessous (sortie rapide) : elles redescendent
         var up = lines.filter(function (l) { return gsap.getProperty(l, 'yPercent') < 50; }),
             down = lines.filter(function (l) { return gsap.getProperty(l, 'yPercent') >= 50; });
-        if (down.length) gsap.to(down, { yPercent: 105, duration: .25, ease: 'power2.in' });
-        if (up.length) gsap.to(up, { yPercent: -105, duration: .35, ease: 'power2.in', stagger: .03,
-          onComplete: function () { if (!open) gsap.set(up, { yPercent: 105 }); } });
-        if (go) gsap.to(go, { autoAlpha: 0, y: -6, duration: .3, ease: 'power2.in' });
+        if (down.length) tw.push(gsap.to(down, { yPercent: 105, duration: .25, ease: 'power2.in' }));
+        if (up.length) tw.push(gsap.to(up, { yPercent: -105, duration: .35, ease: 'power2.in', stagger: .03,
+          onComplete: function () { if (!open) gsap.set(up, { yPercent: 105 }); } }));
+        if (go) tw.push(gsap.to(go, { autoAlpha: 0, y: -6, duration: .3, ease: 'power2.in' }));
         // le volet repart vers le haut : son bas remonte
-        gsap.to(panel, { clipPath: 'inset(0% 0 100% 0)', duration: .7, ease: EASE, delay: .15,
-          onComplete: function () { if (!open) gsap.set(panel, { clipPath: 'inset(100% 0 0% 0)' }); } });
-        if (img) gsap.to(img, { scale: 1, duration: 1.2, ease: SOFT });
+        tw.push(gsap.to(panel, { clipPath: 'inset(0% 0 100% 0)', duration: .7, ease: EASE, delay: .15,
+          onComplete: function () { if (!open) gsap.set(panel, { clipPath: 'inset(100% 0 0% 0)' }); } }));
+        if (img) tw.push(gsap.to(img, { scale: 1, duration: 1.2, ease: SOFT }));
       }
+      // sortie différée de 0,12 s : passer de la photo au titre (ou l'inverse) ne referme pas le volet
+      function leaveSoon() { if (tLeave) clearTimeout(tLeave); tLeave = setTimeout(function () { tLeave = null; leave(); }, 120); }
       function pe(e) { if (e.pointerType === 'mouse') enter(); }
-      function pl(e) { if (e.pointerType === 'mouse') leave(); }
+      function pl(e) { if (e.pointerType === 'mouse') leaveSoon(); }
       function fi() { if (link.matches(':focus-visible')) enter(); }
-      var zone = card || it;   // la photo seule déclenche le survol (Kevin, 01/12)
-      zone.addEventListener('pointerenter', pe);
-      zone.addEventListener('pointerleave', pl);
+      // zones de survol : la photo et le titre de l'article (Kevin, 01/12), pas la colonne numéro / catégorie
+      var zones = [card, link].filter(function (z, i, arr) { return z && arr.indexOf(z) === i; });
+      zones.forEach(function (z) { z.addEventListener('pointerenter', pe); z.addEventListener('pointerleave', pl); });
       link.addEventListener('focus', fi);
       link.addEventListener('blur', leave);
 
       offs.push(function () {
-        zone.removeEventListener('pointerenter', pe); zone.removeEventListener('pointerleave', pl);
+        zones.forEach(function (z) { z.removeEventListener('pointerenter', pe); z.removeEventListener('pointerleave', pl); });
+        if (tLeave) clearTimeout(tLeave); stopAll();
         link.removeEventListener('focus', fi); link.removeEventListener('blur', leave);
         roll.kill(); gsap.killTweensOf(all); gsap.killTweensOf(lines); gsap.killTweensOf(A); gsap.killTweensOf(B);
         if (split) split.revert();
