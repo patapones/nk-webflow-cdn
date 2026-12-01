@@ -164,7 +164,7 @@
       for (var q = 0.1; q <= 0.91; q += 0.08) {
         var c = proj(dx, dy, r0, w, h, Math.max(q, s.t));
         if (c.rr > 1.05) break;
-        if (zones.some(function (zz) { return c.r > zz.l - fadeTxt && c.l < zz.r + fadeTxt && c.b > zz.t - fadeTxt && c.t < zz.b + fadeTxt; })) score += 6;
+        if (zones.some(function (zz) { return c.r > zz.l - fadeTxt && c.l < zz.r + fadeTxt && c.b > zz.t - fadeTxt && c.t < zz.b + fadeTxt; })) return Infinity;
       }
       for (var i = 0; i < slots.length; i++) {
         var o = slots[i]; if (o === s || o.wait || o.dx === undefined) continue;
@@ -202,7 +202,7 @@
       var best = null, spare = null;
       for (var si = 0; si < SECT && !best; si++) {             // le secteur le moins rempli d'abord ; on n'en change que s'il est impossible
         var sec = order[si], cand = null;
-        for (var c = 0; c < 6; c++) {
+        for (var c = 0; c < 10; c++) {
           /* naissance autour du titre (jamais derrière), à des distances variées, puis elles filent vers l'extérieur */
           var a = ((sec + 0.12 + Math.random() * 0.76) / SECT) * 2 * Math.PI - Math.PI, ca = Math.cos(a), sa = Math.sin(a);
           var f = 0.85 + Math.random() * 0.3, w = base * f, pw = w * G0 / 2, ph = pw * ar;
@@ -225,6 +225,7 @@
           if (born) continue;                                 // jamais une naissance sur le texte ou « Faire défiler »
           var m = Math.max(Math.abs(nx), Math.abs(ny), 0.02);
           var sc = crowd(s, nx / m, ny / m, m, w, w * ar);
+          if (sc === Infinity) continue;                      // trajet qui traverserait le texte ou une mention : écarté
           if (!cand || sc < cand.sc) cand = { nx: nx, ny: ny, f: f, sc: sc, sec: sec };
         }
         if (cand) best = cand;
