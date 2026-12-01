@@ -1,5 +1,5 @@
 /*!
- * Avis v1.8.0 · avis en diapositives avec barres de progression (L'Art du Regard, accueil) · module NK Studio créa
+ * Avis v1.9.0 · avis en diapositives avec barres de progression (L'Art du Regard, accueil) · module NK Studio créa
  * Montage : 13-webflow/avis-montage.md
  *
  * Ciblage par attributs uniquement (aucune classe) :
@@ -29,8 +29,10 @@
  *    dans l'adresse (comparaison) ou data-avis-text="lignes" sur la racine.
  *  - v1.8.0 (Kevin : « trop lent ») : lettre par lettre resserré, ≈ 1,2 s au lieu de 1,8 ; réglage de vitesse
  *    data-avis-speed sur la racine ou ?avis-vitesse=1.3 dans l'adresse (1 = normal, plus grand = plus rapide).
+ *  - 01/12 : Kevin choisit ligne par ligne (data-avis-text="lignes" sur la racine).
+ *  - v1.9.0 (Kevin) : glisser aussi à la souris (curseur main) et balayage à deux doigts au pavé tactile.
  *
- * Le module : clic sur une barre = cet avis ; glisser au doigt = suivant / précédent ; pause : souris sur la
+ * Le module : clic sur une barre = cet avis ; glisser (doigt, souris, pavé tactile) = suivant / précédent ; pause : souris sur la
  * citation, clavier dans le bloc, bloc à moins de moitié à l'écran, onglet caché ; mouvement réduit : pas de
  * passage automatique, changements instantanés ; accessibilité : barres = boutons nommés (« Afficher l'avis 2 sur 3 »),
  * aria-current sur la barre en cours, avis cachés aria-hidden + inert, annonce seulement après une action.
@@ -42,7 +44,8 @@
   var CSS = [
     /* traits des barres : deux propriétés animées par le module ; :where() = priorité nulle */
     ':where([data-avis-bar]){--avis-progress:0;--avis-start:0}',
-    '[data-avis-list]{touch-action:pan-y}'
+    '[data-avis-list]{touch-action:pan-y;cursor:grab}',
+    '[data-avis-list][data-avis-dragging]{cursor:grabbing;user-select:none}'
   ].join('\n');
 
   function injectCSS() {
@@ -219,15 +222,40 @@
       list.setAttribute('aria-live', 'off');
       aria(0);
 
-      // glisser au doigt sur la citation : suivant / précédent
-      var x0 = null, y0 = null;
-      on(list, 'pointerdown', function (e) { if (e.pointerType !== 'mouse') { x0 = e.clientX; y0 = e.clientY; } });
-      on(list, 'pointerup', function (e) {
-        if (x0 === null) return;
-        var dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
+      // glisser sur la citation (doigt ou souris) : suivant / précédent
+      var x0 = null, y0 = null, pid = null;
+      function swipe(dx, dy) {
         if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) go((cur + (dx < 0 ? 1 : n - 1)) % n, true);
+      }
+      on(list, 'pointerdown', function (e) {
+        if (e.pointerType === 'mouse') {
+          if (e.button !== 0) return;
+          e.preventDefault();                        // pas de sélection de texte ni de glisser d'image
+          list.setAttribute('data-avis-dragging', '');
+          try { list.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+        x0 = e.clientX; y0 = e.clientY; pid = e.pointerId;
       });
-      on(list, 'pointercancel', function () { x0 = null; });
+      on(list, 'pointerup', function (e) {
+        if (x0 === null || e.pointerId !== pid) return;
+        var dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
+        list.removeAttribute('data-avis-dragging');
+        swipe(dx, dy);
+      });
+      on(list, 'pointercancel', function () { x0 = null; list.removeAttribute('data-avis-dragging'); });
+      on(list, 'dragstart', function (e) { e.preventDefault(); });
+
+      // pavé tactile : balayage horizontal à deux doigts (un seul changement par geste, inertie comprise)
+      var wx = 0, wlock = false, wend = null;
+      on(list, 'wheel', function (e) {
+        if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;   // défilement vertical : on laisse la page
+        e.preventDefault();                                     // pas de « page précédente » du navigateur
+        clearTimeout(wend);
+        wend = setTimeout(function () { wx = 0; wlock = false; }, 220);
+        if (wlock) return;
+        wx += e.deltaX;
+        if (Math.abs(wx) > 60) { wlock = true; go((cur + (wx > 0 ? 1 : n - 1)) % n, true); }
+      }, { passive: false });
 
       if (!reduce) {
         io = new IntersectionObserver(function (e) { visible = e[0].isIntersecting; sync(); }, { threshold: 0.5 });
