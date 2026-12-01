@@ -62,7 +62,8 @@
  * des photos ; voyage 7,5 s. Testé : aucune photo effacée avant le bord, 8 secteurs servis, aucune sur le texte.
  * v2.0.0 (02/12, Kevin : elles doivent toutes apparaître au centre ; les grandes semblent changer de trajectoire avant
  * de disparaître) : naissance au centre (derrière le titre), départ à vide au chargement (plus de photos posées en milieu
- * de trajet), taille proportionnelle à la distance au centre (vrai zoom en ligne droite : plus de cassure au bord).
+ * de trajet), taille proportionnelle à la distance au centre (vrai zoom en ligne droite : plus de cassure au bord) ;
+ * dès qu'une photo touche le bord de l'écran, elle lance sa disparition (fondu de 0,8 s en continuant sa course).
  */
 (function () {
   'use strict';
@@ -96,7 +97,7 @@
   /* taille : toute petite à la naissance, elle grossit en approchant du bord, taille maximale au bord (Kevin, 02/12) */
   var G0 = 0.22;             // taille à la naissance (toutes petites)
   var RB0 = 0.11, RB1 = 0.2;  // distance de naissance au centre (0 = centre, 1 = bord) : au centre, derrière le titre
-  var FADE = 0.9;           // durée minimale d'un fondu complet (s)
+  var FADE = 0.8;           // durée d'un fondu complet (s)
   var EASE_OUT = 'cubic-bezier(.22,1,.36,1)';
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -241,7 +242,7 @@
       s.dx = best.nx / bm; s.dy = best.ny / bm;  // direction (bord = 1 sur l'axe dominant)
       s.r0 = bm;                                 // distance au centre à la naissance (0 = centre, 1 = bord)
       s.gk = best.gk === undefined ? 1 : best.gk;
-      s.gone = false; s.fading = false; s.peak = 0; s.cap = undefined;
+      s.gone = false; s.fading = false; s.peak = 0; s.cap = undefined; s.touch = false;
       s.f = best.f;
       size(s);
     }
@@ -275,7 +276,9 @@
       var g = gAt(r, s.r0, s.gk);                            // toute petite à la naissance, taille maximale au bord
       var hw = s.w * g / 2, hh = s.h * g / 2;
       var fin = clamp(s.t / 0.12, 0, 1);                     // apparition
-      var fout = clamp((1.3 - r) / 0.3, 0, 1);               // effacement seulement en sortant du héros (centre au-delà du bord)
+      /* dès qu'elle touche le bord de l'écran, elle lance sa disparition (fondu pendant qu'elle continue sa course) */
+      if (Math.min(vw / 2 - (Math.abs(x) + hw), vh / 2 - (Math.abs(y) + hh)) <= 0) s.touch = true;
+      var fout = s.touch ? 0 : 1;
       var el = s.el;
       var ftx = 1;
       for (var zi = 0; zi < zones.length; zi++) {           // sécurité : s'efface si elle approche du texte ou d'une mention
