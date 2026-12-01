@@ -1,5 +1,5 @@
 /*!
- * PrestationsTarifs v1.3.0 (03/12/2026) · section tarifs de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * PrestationsTarifs v1.4.0 (03/12/2026) · section tarifs de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (§31, §39).
  *
  * v1.2.0 (§39) : navigation entre les familles.
@@ -15,6 +15,9 @@
  * - CSS injecté (impossible dans le Style panel, états de <html> posés par le module MenuMobile) : le bouton descend
  *   avec la barre du menu quand elle se cache (is-bar-idle), il disparaît quand le menu est ouvert (mnav-open).
  * Mouvement réduit : défilement immédiat, sans transition.
+ * v1.4.0 (Kevin, 03/12) : bouton filtre centré, 1.5rem au-dessus de la barre du menu (Style panel) ; dans la zone des familles,
+ *   il disparaît quand on descend et réapparaît quand on remonte (seuil 8 px) ; visible au chargement dans la zone,
+ *   volet ouvert ou focus clavier sur le bouton. Règle « is-bar-idle » retirée (masquage de la barre coupé depuis le 27/11).
  * v1.3.0 (Kevin, 03/12) : en mobile (≤ 479 px), liste complète, sans bouton « Voir les X autres prestations ».
  * v1.2.1 : clic arrêté avant le défilement d'ancre intégré de Webflow (webflow.js, délégué sur document), qui
  *   passait après le nôtre et n'ôtait que la hauteur de l'en-tête (famille arrivée sous la barre desktop).
@@ -160,7 +163,6 @@
     css.id = 'nk-tarifs-css';
     css.textContent =
       '@media (max-width: 991px) {' +
-      'html.is-bar-idle:not(.mnav-open) .tarifs__filter.is-visible:not(:focus-visible) { transform: translateY(4rem); }' +
       'html.mnav-open .tarifs__filter { opacity: 0; visibility: hidden; }' +
       '}' +
       '@media (prefers-reduced-motion: reduce) { .tarifs__filter, .tarifs__sheet-dot, .tarifs__nav-link, .tarifs__nav-dot { transition-duration: 0.01s !important; transition-delay: 0s !important; } }';
@@ -179,6 +181,7 @@
     var toggle = root.querySelector('[data-tarifs-filter]');
     var sheet = root.querySelector('[data-tarifs-sheet]');
     var current = null, lockUntil = 0;
+    var lastY = W.scrollY, goingUp = true; /* sens du défilement ; visible au chargement */
 
     function byId(slug) { return D.getElementById(slug); }
 
@@ -213,8 +216,11 @@
       if (Date.now() >= lockUntil) setActive(found);
       if (toggle) {
         var first = fams[0].getBoundingClientRect(), last = fams[fams.length - 1].getBoundingClientRect();
-        var show = first.top < vh * 0.6 && last.bottom > vh * 0.4;
-        toggle.classList.toggle('is-visible', show || toggle.getAttribute('aria-expanded') === 'true');
+        var y = W.scrollY, dy = y - lastY;
+        if (Math.abs(dy) >= 8) { goingUp = dy < 0; lastY = y; }
+        var inZone = first.top < vh * 0.6 && last.bottom > vh * 0.4;
+        var show = (inZone && goingUp) || toggle.getAttribute('aria-expanded') === 'true' || D.activeElement === toggle;
+        toggle.classList.toggle('is-visible', show);
       }
     }
 
