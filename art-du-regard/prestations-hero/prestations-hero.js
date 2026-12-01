@@ -1,5 +1,5 @@
 /*!
- * PrestationsHero v1.2.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * PrestationsHero v1.2.1 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (choix de Kevin du 02/12 : animation EN BOUCLE,
  * piste « envol » du 07/11, réf. vidéo Flying Media Scroll ; les photos s'effacent à l'approche des bords).
  *
@@ -23,6 +23,9 @@
  * centre plus aéré, vraie perspective depuis le point de fuite) ; profondeur de champ : floue au loin, nette à
  * mi-distance, de nouveau floue quand elle s'approche trop de l'œil ; les photos s'effacent en traversant la zone du
  * paragraphe (texte passé en couleur normale, sans Difference, dans le Style panel).
+ * v1.2.1 (02/12) : une photo sur trois naît près du centre et grossit jusqu'au flou de près (les autres s'effaçaient
+ * au bord avant d'être assez proches) ; léger flou en approchant du bord. Testé en ligne : 9 photos visibles en
+ * moyenne, gros plans jusqu'à 2,4× floutés jusqu'à ~4 px, aucune photo sur le paragraphe, pire image 11 ms.
  */
 (function () {
   'use strict';
