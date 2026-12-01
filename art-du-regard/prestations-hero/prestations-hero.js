@@ -39,7 +39,10 @@
  * que soit son point de départ, puis grossit selon le chemin parcouru entre sa naissance et le bord ; départs un peu
  * plus près du centre pour laisser un vrai trajet de grossissement ; la taille part du moment où la photo devient
  * visible. Effet tunnel (Kevin) : le point de fuite est le centre du titre ; les photos naissent juste autour du titre
- * (jamais derrière) et filent vers l'extérieur, l'œil est ramené au titre.
+ * (jamais derrière) et filent vers l'extérieur, l'œil est ramené au titre. Une seule vie par photo (fondu de sortie
+ * verrouillé) ; « Faire défiler » gardé dégagé comme le paragraphe ; 6 / 5 / 4 photos en vol, 2.5rem d'écart souhaité.
+ * Testé en ligne (desktop, 834, 600, 390) : apparition à 90-120 px (desktop), présence ≥ 3,4 s, aucune photo sur le
+ * titre, le texte ni « Faire défiler », chevauchements francs ~0,1 par image, pire image 11 ms.
  */
 (function () {
   'use strict';
