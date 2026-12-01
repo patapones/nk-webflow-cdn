@@ -1,5 +1,5 @@
 /*!
- * Blog v1.6.0 · cartes « Comprendre avant de choisir » (L'Art du Regard, accueil) · module NK Studio créa
+ * Blog v1.7.0 · cartes « Comprendre avant de choisir » (L'Art du Regard, accueil) · module NK Studio créa
  * Montage : 13-webflow/blog-montage.md · fiche : 13-webflow/demo-blog/FICHE-WEBFLOW-BLOG.md · animation validée par Kevin le 07/11/2026
  *
  * Ciblage par attributs data-blog-* uniquement (aucune classe). Au survol d'une carte (souris) ou au focus clavier :
@@ -28,6 +28,9 @@
  * catégorie verticale ; volet à 70 % (Style panel).
  * v1.6.0 (01/12, Kevin) : « Poursuivre la lecture » revient au fondu d'avant (plus de roulement) ; les lignes de
  * l'extrait arrivent en fondu une par une, tranquillement (1,1 s chacune, 0,22 s d'écart).
+ * v1.7.0 (01/12, Kevin, réf. Codrops « ThumbHoverSVGFilter », sans la déformation de l'image) : le volet est un
+ * bloc qui GLISSE depuis le bas de la carte (translate 100 % → 0, 0,7 s, power2.out) avec son contenu ; à la sortie
+ * il redescend par le même chemin (0,7 s, power2.in = la même courbe jouée à l'envers). Plus de découpe (clip-path).
  * Dépendances : GSAP + SplitText (réglages GSAP du site).
  */
 (function () {
@@ -39,7 +42,7 @@
     ':where([data-blog-card]){position:relative;display:block;overflow:hidden}',
     '[data-blog-img]{transform-origin:50% 50%}',
     /* volet fermé par défaut ; il n'existe que sur un écran avec souris */
-    '[data-blog-panel]{position:absolute;inset:0;clip-path:inset(100% 0 0 0)}',
+    '[data-blog-panel]{position:absolute;inset:0;transform:translate3d(0,100%,0)}',
     '@media (hover:none),(pointer:coarse){[data-blog-panel]{display:none}}',
     /* lettres en double pour le roulement */
     '.nk-bw{display:inline-block;position:relative;overflow:hidden;vertical-align:top}',
@@ -125,6 +128,7 @@
         if (!go) return;
         tw.push(gsap.to(go, { autoAlpha: 1, y: 0, duration: fast ? .4 : .7, ease: 'sine.out', delay: delay }));
       }
+      if (panel) gsap.set(panel, { y: 0, yPercent: 100, clipPath: 'none' });
       var all = [panel, img, go].filter(Boolean);
 
       // chaque animation est gardée et arrêtée nommément : killTweensOf ne coupait pas une entrée encore en attente
@@ -138,7 +142,7 @@
         stopAll();
         if (!closed) {
           // retour pendant la disparition : on repart à l'envers depuis l'état en cours, sans attente
-          tw.push(gsap.to(panel, { clipPath: 'inset(0% 0 0% 0)', duration: .6, ease: 'expo.out' }));
+          tw.push(gsap.to(panel, { yPercent: 0, duration: .6, ease: 'power2.out' }));
           if (img) tw.push(gsap.to(img, { scale: 1.06, duration: 1, ease: SOFT }));
           if (lines.length) tw.push(gsap.to(lines, { autoAlpha: 1, duration: .5, ease: 'power1.out', stagger: .04 }));
           goIn(0, true);
@@ -147,7 +151,7 @@
         closed = false;
         // entrée complète depuis un volet fermé : volet, puis lignes en fondu pur, puis le lien qui roule
         gsap.set(lines, { autoAlpha: 0 });
-        tw.push(gsap.to(panel, { clipPath: 'inset(0% 0 0% 0)', duration: 1, ease: 'expo.out' }));
+        tw.push(gsap.to(panel, { yPercent: 0, duration: .7, ease: 'power2.out' }));
         if (img) tw.push(gsap.to(img, { scale: 1.06, duration: 1.4, ease: 'power2.out' }));
         if (lines.length) tw.push(gsap.to(lines, { autoAlpha: 1, duration: 1.1, ease: 'sine.inOut', stagger: .22, delay: .35 }));
         goIn(.35 + lines.length * .22 + .2);
@@ -159,9 +163,9 @@
         if (lines.length) tw.push(gsap.to(lines, { autoAlpha: 0, duration: .4, ease: 'sine.inOut' }));
         if (go) tw.push(gsap.to(go, { autoAlpha: 0, duration: .4, ease: 'sine.inOut',
           onComplete: function () { if (!open) gsap.set(go, { y: 8 }); } }));
-        // le volet repart vers le haut : son bas remonte
-        tw.push(gsap.to(panel, { clipPath: 'inset(0% 0 100% 0)', duration: .8, ease: 'power3.inOut', delay: .12,
-          onComplete: function () { if (!open) { gsap.set(panel, { clipPath: 'inset(100% 0 0% 0)' }); closed = true; } } }));
+        // le volet redescend par où il est venu (même courbe, jouée à l'envers)
+        tw.push(gsap.to(panel, { yPercent: 100, duration: .7, ease: 'power2.in',
+          onComplete: function () { if (!open) closed = true; } }));
         if (img) tw.push(gsap.to(img, { scale: 1, duration: 1.2, ease: SOFT }));
       }
       // sortie différée de 0,12 s : passer de la photo au titre (ou l'inverse) ne referme pas le volet
