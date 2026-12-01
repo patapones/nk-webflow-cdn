@@ -1,5 +1,5 @@
 /*!
- * Blog v1.10.0 · cartes « Comprendre avant de choisir » (L'Art du Regard, accueil) · module NK Studio créa
+ * Blog v1.11.0 · cartes « Comprendre avant de choisir » (L'Art du Regard, accueil) · module NK Studio créa
  * Montage : 13-webflow/blog-montage.md · fiche : 13-webflow/demo-blog/FICHE-WEBFLOW-BLOG.md · animation validée par Kevin le 07/11/2026
  *
  * Ciblage par attributs data-blog-* uniquement (aucune classe). Au survol d'une carte (souris) ou au focus clavier :
@@ -39,6 +39,8 @@
  * la photo se floute doucement derrière lui (4 px, 0,9 s) ; le flou s'efface dès la sortie, pendant que le volet redescend.
  * v1.10.0 (01/12, Kevin : « trop tard ») : le flou démarre avec le volet et progresse en douceur pendant toute la
  * montée, puis continue un peu une fois le volet en place (0 → 2,5 px en 1,4 s, sine.inOut ; 4 px jugé trop fort).
+ * v1.11.0 (01/12, Kevin : sortie « plus rapide ») : à la sortie, la timeline est rejouée à l'envers deux fois plus
+ * vite (≈ 0,5 s au lieu de 1 s), le flou s'efface en 0,3 s, délai avant la sortie ramené à 0,08 s.
  * Dépendances : GSAP (SplitText n'est plus nécessaire pour ce module).
  */
 (function () {
@@ -135,7 +137,7 @@
       var blur = null;
       if (img) gsap.set(img, { filter: 'blur(0px)' });
       function blurIn() { if (!open || !img) return; if (blur) blur.kill(); blur = gsap.to(img, { filter: 'blur(2.5px)', duration: 1.4, ease: 'sine.inOut' }); }
-      function blurOut() { if (!img) return; if (blur) blur.kill(); blur = gsap.to(img, { filter: 'blur(0px)', duration: .5, ease: 'power1.out' }); }
+      function blurOut() { if (!img) return; if (blur) blur.kill(); blur = gsap.to(img, { filter: 'blur(0px)', duration: .3, ease: 'power1.out' }); }
       var tl = gsap.timeline({ paused: true, defaults: { duration: .7, ease: 'power2' } })
         .to(panel, { yPercent: 0 }, 0);
       if (ex) tl.to(ex, { y: 0, opacity: 1 }, 0);
@@ -148,15 +150,15 @@
         if (open) return; open = true; it.setAttribute('data-blog-open', '');
         if (!roll.isActive()) roll.restart();
         blurIn();   // le flou part avec le volet et le dépasse un peu
-        tl.play();
+        tl.timeScale(1).play();
       }
       function leave() {
         if (!open) return; open = false; it.removeAttribute('data-blog-open');
         blurOut();
-        tl.reverse();
+        tl.timeScale(2).reverse();   // sortie deux fois plus rapide que l'entrée
       }
-      // sortie différée de 0,12 s : passer de la photo au titre (ou l'inverse) ne referme pas le volet
-      function leaveSoon() { if (tLeave) clearTimeout(tLeave); tLeave = setTimeout(function () { tLeave = null; leave(); }, 120); }
+      // sortie différée de 0,08 s : passer de la photo au titre (ou l'inverse) ne referme pas le volet
+      function leaveSoon() { if (tLeave) clearTimeout(tLeave); tLeave = setTimeout(function () { tLeave = null; leave(); }, 80); }
       function pe(e) { if (e.pointerType === 'mouse') enter(); }
       function pl(e) { if (e.pointerType === 'mouse') leaveSoon(); }
       function fi() { if (link.matches(':focus-visible')) enter(); }
