@@ -184,7 +184,7 @@
       s.nx = best.nx; s.ny = best.ny;            // position à la naissance (fraction des demi-largeur / demi-hauteur)
       s.r0 = rad0(s.nx, s.ny, s.t);
       s.r1 = undefined;                          // distance au centre au moment où elle devient visible
-      s.gone = false;
+      s.gone = false; s.fading = false; s.peak = 0;
       s.f = best.f;
       size(s);
     }
@@ -232,12 +232,16 @@
       }
       var fend = clamp((1 - s.t) / 0.1, 0, 1);              // fin du voyage : toujours en fondu
       var target = (el.complete && el.naturalWidth) ? Math.min(fin, fout, ftx, fend) : 0;   // jamais une image pas encore chargée
+      /* une seule vie : dès qu'elle commence à s'effacer (bord, texte, fin), elle s'efface jusqu'au bout et ne revient pas */
+      if (s.fading) target = 0;
+      else if (s.peak > 0.3 && target < s.peak * 0.6) { s.fading = true; target = 0; }
       /* l'opacité suit la cible sans jamais aller plus vite qu'un fondu de FADE s : plus d'apparition ni de disparition sèche */
       if (dt === undefined || s.o === undefined) s.o = target;
       else s.o += clamp(target - s.o, -dt / FADE, dt / FADE);
       var o = s.o;
       if (s.r1 === undefined && o > 0.05) s.r1 = radNow;
-      else if (s.r1 !== undefined && o < 0.02 && target < 0.02) s.gone = true;   // effacée une fois : elle ne revient pas, elle repart
+      if (o > (s.peak || 0)) s.peak = o;
+      if (s.fading && o < 0.02) s.gone = true;               // effacée : elle repart du fond
       el.style.transform = 'translate3d(' + (x - s.w / 2).toFixed(2) + 'px,' + (y - s.h / 2).toFixed(2) + 'px,0) scale(' + g.toFixed(4) + ')';
       el.style.opacity = o.toFixed(3);
       var far = s.t < 0.25 ? BLUR0 * (1 - s.t / 0.25) : 0;   // profondeur de champ : floue au loin…
