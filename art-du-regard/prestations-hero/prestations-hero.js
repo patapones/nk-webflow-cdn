@@ -95,8 +95,8 @@
       var rem = parseFloat(getComputedStyle(D.documentElement).fontSize) || 16;
       var w = W.innerWidth;
       base = (w >= 992 ? 13 : w >= 480 ? 9 : 6.5) * rem;      // largeur d'une photo « à hauteur » (z = 0)
-      inFlight = Math.min(w >= 992 ? 7 : w >= 480 ? 6 : 5, all.length);   // moins de photos à la fois (Kevin, 02/12)
-      GAP = 1.5 * rem;                                      // espace souhaité entre deux photos
+      inFlight = Math.min(w >= 992 ? 6 : w >= 480 ? 5 : 4, all.length);   // moins de photos à la fois (Kevin, 02/12)
+      GAP = 2.5 * rem;                                      // espace souhaité entre deux photos
       fadeDist = Math.min(vw, vh) * 0.16;
       fadeTxt = 4 * rem;
       if (ttlEl) {                                           // point de fuite = centre du titre (effet tunnel)
@@ -146,7 +146,7 @@
     }
     function crowd(s, nx, ny, w, h) {
       var r0 = rad0(nx, ny, s.t);
-      var score = 0, steps = [0, 0.08, 0.16, 0.26, 0.38, 0.52, 0.68];
+      var score = 0, steps = [0, 0.06, 0.12, 0.18, 0.26, 0.34, 0.44, 0.56, 0.7];
       /* durée de vie : une photo doit rester bien visible un moment (sinon elle « apparaît et disparaît ») */
       var seen = 0;
       for (var q = 0.2; q <= 0.81; q += 0.1) {
