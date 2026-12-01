@@ -63,7 +63,7 @@
  * v2.0.0 (02/12, Kevin : elles doivent toutes apparaître au centre ; les grandes semblent changer de trajectoire avant
  * de disparaître) : naissance au centre (derrière le titre), départ à vide au chargement (plus de photos posées en milieu
  * de trajet), taille proportionnelle à la distance au centre (vrai zoom en ligne droite : plus de cassure au bord) ;
- * dès qu'une photo touche le bord de l'écran, elle lance sa disparition (fondu de 0,8 s en continuant sa course).
+ * dès qu'une photo arrive à proximité du bord (2rem), elle lance sa disparition (fondu de 0,8 s en continuant sa course).
  */
 (function () {
   'use strict';
@@ -108,7 +108,7 @@
     var all = stage ? [].slice.call(stage.querySelectorAll('[data-envol-photo]')) : [];
     if (!root || !stage || all.length < 3) { clearTimeout(safety); D.documentElement.classList.remove('nk-envol-wait'); return; }
 
-    var birthGap = 1, tcx = 0, tcy = 0, vw, vh, base, inFlight, fadeDist, zone, fadeTxt, GAP, vpx = 0, vpy = 0, tbx = 0, tby = 0;
+    var birthGap = 1, edgeNear = 32, tcx = 0, tcy = 0, vw, vh, base, inFlight, fadeDist, zone, fadeTxt, GAP, vpx = 0, vpy = 0, tbx = 0, tby = 0;
     var ttlEl = root.querySelector('[data-envol-heading]');
     var txtEl = root.querySelector('[data-envol-text]');
     var scrEl = root.querySelector('[data-envol-scroll]');
@@ -124,6 +124,7 @@
       GAP = 2.5 * rem;                                      // espace souhaité entre deux photos
       fadeDist = Math.min(vw, vh) * 0.16;
       fadeTxt = 1.5 * rem;
+      edgeNear = 2 * rem;                                   // la disparition commence à cette distance du bord
       if (ttlEl) {                                           // point de fuite = centre du titre (effet tunnel)
         var hb = ttlEl.getBoundingClientRect(), m = 0.75 * rem;
         tcx = (hb.left + hb.right) / 2 - r.left - vw / 2; tcy = (hb.top + hb.bottom) / 2 - r.top - vh / 2;
@@ -277,7 +278,7 @@
       var hw = s.w * g / 2, hh = s.h * g / 2;
       var fin = clamp(s.t / 0.12, 0, 1);                     // apparition
       /* dès qu'elle touche le bord de l'écran, elle lance sa disparition (fondu pendant qu'elle continue sa course) */
-      if (Math.min(vw / 2 - (Math.abs(x) + hw), vh / 2 - (Math.abs(y) + hh)) <= 0) s.touch = true;
+      if (Math.min(vw / 2 - (Math.abs(x) + hw), vh / 2 - (Math.abs(y) + hh)) <= edgeNear) s.touch = true;   // à l'approche du bord
       var fout = s.touch ? 0 : 1;
       var el = s.el;
       var ftx = 1;
