@@ -38,7 +38,7 @@
  * v1.9.0 (01/12, Kevin) : « Poursuivre la lecture » part 0,3 s après l'extrait ; une fois le volet entièrement monté,
  * la photo se floute doucement derrière lui (4 px, 0,9 s) ; le flou s'efface dès la sortie, pendant que le volet redescend.
  * v1.10.0 (01/12, Kevin : « trop tard ») : le flou démarre avec le volet et progresse en douceur pendant toute la
- * montée, puis continue un peu une fois le volet en place (0 → 4 px en 1,4 s, sine.inOut).
+ * montée, puis continue un peu une fois le volet en place (0 → 2,5 px en 1,4 s, sine.inOut ; 4 px jugé trop fort).
  * Dépendances : GSAP (SplitText n'est plus nécessaire pour ce module).
  */
 (function () {
@@ -134,7 +134,7 @@
       // flou progressif de la photo, du début de la montée jusqu'un peu après (hors timeline : il ne retarde pas la sortie)
       var blur = null;
       if (img) gsap.set(img, { filter: 'blur(0px)' });
-      function blurIn() { if (!open || !img) return; if (blur) blur.kill(); blur = gsap.to(img, { filter: 'blur(4px)', duration: 1.4, ease: 'sine.inOut' }); }
+      function blurIn() { if (!open || !img) return; if (blur) blur.kill(); blur = gsap.to(img, { filter: 'blur(2.5px)', duration: 1.4, ease: 'sine.inOut' }); }
       function blurOut() { if (!img) return; if (blur) blur.kill(); blur = gsap.to(img, { filter: 'blur(0px)', duration: .5, ease: 'power1.out' }); }
       var tl = gsap.timeline({ paused: true, defaults: { duration: .7, ease: 'power2' } })
         .to(panel, { yPercent: 0 }, 0);
