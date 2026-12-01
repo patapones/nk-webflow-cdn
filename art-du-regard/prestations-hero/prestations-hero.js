@@ -1,5 +1,5 @@
 /*!
- * PrestationsHero v1.3.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * PrestationsHero v1.4.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (choix de Kevin du 02/12 : animation EN BOUCLE,
  * piste « envol » du 07/11, réf. vidéo Flying Media Scroll ; les photos s'effacent à l'approche des bords).
  *
@@ -29,6 +29,9 @@
  * v1.3.0 (02/12, Kevin : trop de photos qui se chevauchent, l'œil part dans tous les sens) : moins de photos à la fois
  * (7 desktop, 6 tablette, 5 mobile), départs espacés dans le temps, et chaque départ est choisi parmi 16 essais pour
  * que sa trajectoire croise le moins possible celles des autres (simulation du voyage, 1.5rem d'écart souhaité).
+ * v1.4.0 (02/12, Kevin : des photos apparaissent et disparaissent d'un coup) : l'opacité ne change jamais plus vite
+ * qu'un fondu de 0,7 s ; une photo ne repart qu'une fois effacée ; fin du voyage toujours en fondu ; les départs qui
+ * resteraient visibles trop peu de temps ou traverseraient la zone du paragraphe sont écartés.
  */
 (function () {
   'use strict';
@@ -59,7 +62,8 @@
   var K0 = P / (P - Z0);    // échelle à la naissance
   var LIFE = 7;             // durée d'un voyage (s)
   var BLUR0 = 8;            // flou au loin, à la naissance (px)
-  var NEAR = 1.3, BLURN = 7; // au-delà de cette échelle, la photo redevient floue (trop près de l'œil), jusqu'à BLURN px
+  var NEAR = 1.3, BLURN = 7;
+  var FADE = 0.7;             // durée minimale d'un fondu complet (s) // au-delà de cette échelle, la photo redevient floue (trop près de l'œil), jusqu'à BLURN px
   var EASE_OUT = 'cubic-bezier(.22,1,.36,1)';
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -108,11 +112,20 @@
     function proj(nx, ny, w, h, t) {
       var k = P / (P - (Z0 + (Z1 - Z0) * t));
       var x = nx * vw / 2 * k / K0, y = ny * vh / 2 * k / K0, hw = w * k / 2, hh = h * k / 2;
-      return { l: x - hw, r: x + hw, t: y - hh, b: y + hh, a: 4 * hw * hh,
-               on: Math.min(vw / 2 - (Math.abs(x) + hw), vh / 2 - (Math.abs(y) + hh)) > -fadeDist * 0.35 };
+      var e = Math.min(vw / 2 - (Math.abs(x) + hw), vh / 2 - (Math.abs(y) + hh));
+      return { l: x - hw, r: x + hw, t: y - hh, b: y + hh, a: 4 * hw * hh, on: e > -fadeDist * 0.35, in: e > fadeDist * 0.65 };
     }
     function crowd(s, nx, ny, w, h) {
       var score = 0, steps = [0, 0.08, 0.16, 0.26, 0.38, 0.52, 0.68];
+      /* durée de vie : une photo doit rester bien visible un moment (sinon elle « apparaît et disparaît ») */
+      var seen = 0;
+      for (var q = 0.2; q <= 0.81; q += 0.1) {
+        var c = proj(nx, ny, w, h, Math.max(q, s.t));
+        var inZone = zone && c.r > zone.l - fadeTxt && c.l < zone.r + fadeTxt && c.b > zone.t - fadeTxt && c.t < zone.b + fadeTxt;
+        if (inZone) score += 2;
+        else if (c.in) seen++;
+      }
+      if (seen < 3) score += 5 * (3 - seen);
       for (var i = 0; i < slots.length; i++) {
         var o = slots[i]; if (o === s || o.nx === undefined) continue;
         for (var j = 0; j < steps.length; j++) {
@@ -167,8 +180,8 @@
     }
     makeSlots();
 
-    function draw(s) {
-      var z = Z0 + (Z1 - Z0) * s.t;
+    function draw(s, dt) {
+      var z = Z0 + (Z1 - Z0) * Math.min(s.t, 1.1);
       var k = P / (P - z);                                   // échelle projetée
       var x = s.nx * vw / 2 * k / K0, y = s.ny * vh / 2 * k / K0;  // projection depuis le point de fuite (centre)
       var hw = s.w * k / 2, hh = s.h * k / 2;
@@ -182,7 +195,12 @@
         var gap = Math.max(zone.l - (x + hw), (x - hw) - zone.r, zone.t - (y + hh), (y - hh) - zone.b);
         ftx = clamp(gap / fadeTxt, 0, 1);
       }
-      var o = (el.complete && el.naturalWidth) ? Math.min(fin, fout, ftx) : 0;   // jamais une image pas encore chargée
+      var fend = clamp((1 - s.t) / 0.1, 0, 1);              // fin du voyage : toujours en fondu
+      var target = (el.complete && el.naturalWidth) ? Math.min(fin, fout, ftx, fend) : 0;   // jamais une image pas encore chargée
+      /* l'opacité suit la cible sans jamais aller plus vite qu'un fondu de FADE s : plus d'apparition ni de disparition sèche */
+      if (dt === undefined || s.o === undefined) s.o = target;
+      else s.o += clamp(target - s.o, -dt / FADE, dt / FADE);
+      var o = s.o;
       el.style.transform = 'translate3d(' + (x - s.w / 2).toFixed(2) + 'px,' + (y - s.h / 2).toFixed(2) + 'px,0) scale(' + k.toFixed(4) + ')';
       el.style.opacity = o.toFixed(3);
       var far = s.t < 0.25 ? BLUR0 * (1 - s.t / 0.25) : 0;   // profondeur de champ : floue au loin…
@@ -191,7 +209,7 @@
       if (b > 0.05) { el.style.filter = 'blur(' + b.toFixed(2) + 'px)'; s.blur = true; }
       else if (s.blur) { el.style.filter = 'none'; s.blur = false; }
       el.style.zIndex = String(Math.round(s.t * 100));
-      return { o: o, out: s.t > 0.3 && fout <= 0 };
+      return { o: o, out: (s.t >= 1 || (s.t > 0.3 && fout <= 0)) && o <= 0.01 };
     }
 
     var last = 0, running = false, raf = 0;
@@ -203,11 +221,11 @@
       for (var n = 0; n < slots.length; n++) {
         var s = slots[n];
         s.t += dt / LIFE;
-        var st = draw(s);
-        if (s.t >= 1 || st.out) {                            // sortie : une autre photo repart du fond
+        var st = draw(s, dt);
+        if (st.out) {                                        // sortie (une fois effacée) : une autre photo repart du fond
           var el = take();
           if (el) { release(s.el); s.el = el; }
-          s.t = 0; dress(s); draw(s);
+          s.t = 0; s.o = 0; dress(s); draw(s, 0);
         }
       }
       raf = requestAnimationFrame(frame);
@@ -219,7 +237,7 @@
     }
 
     /* premier affichage : image 0 du flux, puis entrée */
-    slots.forEach(draw);
+    slots.forEach(function (s) { draw(s); });
     var visible = true, onScreen = true;
     function sync() { run(visible && onScreen); }
     if ('IntersectionObserver' in W) {
@@ -232,7 +250,7 @@
       rt = setTimeout(function () {
         var before = inFlight; measure();
         if (inFlight !== before) makeSlots(); else slots.forEach(size);
-        slots.forEach(draw);
+        slots.forEach(function (s) { draw(s); });
       }, 150);
     });
     sync();
