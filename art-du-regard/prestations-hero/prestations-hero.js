@@ -57,7 +57,9 @@
  * v1.9.0 (02/12, Kevin : des photos disparaissent avant d'avoir atteint leur taille et quitté le héros ; elles stagnent
  * près du titre) : la perspective pure est remplacée par un trajet garanti, du point de naissance jusqu'au-delà du bord :
  * départ franc (60 % de la vitesse moyenne) puis accélération douce, taille maximale en arrivant au bord, effacement
- * seulement en sortant du héros ; trajets choisis pour ne pas traverser le texte ni les mentions ; voyage 7,5 s.
+ * seulement en sortant du héros ; trajets choisis pour ne pas traverser le paragraphe ; près de lui, la photo grossit
+ * un peu moins (jusqu'à 40 %) pour passer à côté, ce qui garde le coin bas-gauche servi ; « Faire défiler » reste au-dessus
+ * des photos ; voyage 7,5 s. Testé : aucune photo effacée avant le bord, 8 secteurs servis, aucune sur le texte.
  */
 (function () {
   'use strict';
