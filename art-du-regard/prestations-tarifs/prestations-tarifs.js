@@ -1,5 +1,5 @@
 /*!
- * PrestationsTarifs v1.5.0 (03/12/2026) · section tarifs de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * PrestationsTarifs v1.5.1 (03/12/2026) · section tarifs de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (§31, §39).
  *
  * v1.2.0 (§39) : navigation entre les familles.
@@ -15,6 +15,7 @@
  * - CSS injecté (impossible dans le Style panel, états de <html> posés par le module MenuMobile) : le bouton descend
  *   avec la barre du menu quand elle se cache (is-bar-idle), il disparaît quand le menu est ouvert (mnav-open).
  * Mouvement réduit : défilement immédiat, sans transition.
+ * v1.5.1 : pas de contour de focus sur le bloc famille (cible tabindex -1 non interactive, focus posé pour les lecteurs d'écran).
  * v1.5.0 (Kevin, 03/12) : en tablette / mobile, la barre des familles du desktop remplace le bouton filtre (masqué dans le
  *   Style panel) : barre collante sous l'en-tête, défilement horizontal au doigt ; la famille active est recentrée dans la
  *   barre ; fondu sur le bord gauche / droit quand il reste des familles de ce côté (classes has-before / has-after) ;
@@ -174,6 +175,7 @@
       '.tarifs__nav-list.has-before { -webkit-mask-image: linear-gradient(to right, transparent, #000 3rem); mask-image: linear-gradient(to right, transparent, #000 3rem); }' +
       '.tarifs__nav-list.has-before.has-after { -webkit-mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); }' +
       '}' +
+      '[data-tarifs-family]:focus { outline: none; }' +
       '@media (prefers-reduced-motion: reduce) { .tarifs__filter, .tarifs__sheet-dot, .tarifs__nav-link, .tarifs__nav-dot { transition-duration: 0.01s !important; transition-delay: 0s !important; } }';
     D.head.appendChild(css);
   }
