@@ -1,5 +1,5 @@
 /*!
- * PrestationsHero v1.5.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * PrestationsHero v1.6.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (choix de Kevin du 02/12 : animation EN BOUCLE,
  * piste « envol » du 07/11, réf. vidéo Flying Media Scroll ; les photos s'effacent à l'approche des bords).
  *
@@ -35,6 +35,9 @@
  * v1.5.0 (02/12, Kevin : des photos grossissent trop vite au milieu, sur le titre) : la taille ne dépend plus du
  * temps mais de la distance au centre : petites près du titre (0,38), elles grossissent en filant vers les bords
  * (jusqu'à ~1,9) ; flou de près au-delà de 1,15 ; moins de départs près du centre (15 %, et pas au centre même).
+ * v1.6.0 (02/12, Kevin : certaines apparaissent déjà trop grandes) : chaque photo naît à la petite taille (0,38) quel
+ * que soit son point de départ, puis grossit selon le chemin parcouru entre sa naissance et le bord ; départs un peu
+ * plus près du centre (jusqu'à 55 % au lieu de 65 %) pour laisser un vrai trajet de grossissement.
  */
 (function () {
   'use strict';
@@ -114,22 +117,27 @@
 
     /* naissance : on essaie plusieurs départs et on garde celui dont la trajectoire croisera le moins les autres photos
        (simulation sur la suite du voyage) ; jusqu'aux coins, centre aéré, une sur cinq près du centre (gros plan) */
-    function grow(x, y) {
+    /* taille : chaque photo naît petite (G0) et grossit selon le chemin parcouru depuis sa naissance jusqu'au bord */
+    function grow(x, y, r0) {
       var rad = Math.max(Math.abs(x) / (vw / 2), Math.abs(y) / (vh / 2));
-      return G0 + G1 * Math.pow(clamp((rad - 0.15) / 0.85, 0, 1), GPOW);
+      return G0 + G1 * Math.pow(clamp((rad - r0) / Math.max(1 - r0, 0.2), 0, 1), GPOW);
     }
-    function proj(nx, ny, w, h, t) {
+    function rad0(nx, ny, t) {                   // distance au centre (0 → 1 = bord) au moment t
+      return Math.max(Math.abs(nx), Math.abs(ny)) * P / (P - (Z0 + (Z1 - Z0) * t)) / K0;
+    }
+    function proj(nx, ny, w, h, t, r0) {
       var k = P / (P - (Z0 + (Z1 - Z0) * t));
-      var x = nx * vw / 2 * k / K0, y = ny * vh / 2 * k / K0, g = grow(x, y), hw = w * g / 2, hh = h * g / 2;
+      var x = nx * vw / 2 * k / K0, y = ny * vh / 2 * k / K0, g = grow(x, y, r0), hw = w * g / 2, hh = h * g / 2;
       var e = Math.min(vw / 2 - (Math.abs(x) + hw), vh / 2 - (Math.abs(y) + hh));
       return { l: x - hw, r: x + hw, t: y - hh, b: y + hh, a: 4 * hw * hh, on: e > -fadeDist * 0.35, in: e > fadeDist * 0.65 };
     }
     function crowd(s, nx, ny, w, h) {
+      var r0 = rad0(nx, ny, s.t);
       var score = 0, steps = [0, 0.08, 0.16, 0.26, 0.38, 0.52, 0.68];
       /* durée de vie : une photo doit rester bien visible un moment (sinon elle « apparaît et disparaît ») */
       var seen = 0;
       for (var q = 0.2; q <= 0.81; q += 0.1) {
-        var c = proj(nx, ny, w, h, Math.max(q, s.t));
+        var c = proj(nx, ny, w, h, Math.max(q, s.t), r0);
         var inZone = zone && c.r > zone.l - fadeTxt && c.l < zone.r + fadeTxt && c.b > zone.t - fadeTxt && c.t < zone.b + fadeTxt;
         if (inZone) score += 2;
         else if (c.in) seen++;
@@ -140,7 +148,7 @@
         for (var j = 0; j < steps.length; j++) {
           var tc = s.t + steps[j], to = o.t + steps[j];
           if (tc > 1 || to > 1 || tc < 0.12 || to < 0.12) continue;     // pas encore visibles ou déjà repartis
-          var a = proj(nx, ny, w, h, tc), b = proj(o.nx, o.ny, o.w, o.h, to);
+          var a = proj(nx, ny, w, h, tc, r0), b = proj(o.nx, o.ny, o.w, o.h, to, o.r0);
           if (!a.on || !b.on) continue;
           var ow = Math.min(a.r, b.r) - Math.max(a.l, b.l), oh = Math.min(a.b, b.b) - Math.max(a.t, b.t);
           if (ow > -GAP && oh > -GAP) score += (Math.max(ow, 0) + GAP) * (Math.max(oh, 0) + GAP) / Math.min(a.a, b.a);
@@ -155,13 +163,14 @@
       for (var c = 0; c < 16; c++) {
         var a = Math.random() * Math.PI * 2, nx, ny, rr;
         if (Math.random() < 0.15) rr = 0.1 + Math.random() * 0.1;       // quelques-unes partent près du centre (restent petites)
-        else rr = 0.22 + Math.random() * 0.43;                           // elles filent ensuite vers les coins
+        else rr = 0.22 + Math.random() * 0.33;                           // elles filent ensuite vers les coins
         nx = Math.cos(a) * rr * 1.15; ny = Math.sin(a) * rr;
         var f = 0.85 + Math.random() * 0.3, w = base * f, sc = crowd(s, nx, ny, w, w * ar);
         if (!best || sc < best.sc) best = { nx: nx, ny: ny, f: f, sc: sc };
         if (sc === 0 && c >= 3) break;
       }
       s.nx = best.nx; s.ny = best.ny;            // position à la naissance (fraction des demi-largeur / demi-hauteur)
+      s.r0 = rad0(s.nx, s.ny, s.t);
       s.f = best.f;
       size(s);
     }
@@ -193,7 +202,7 @@
       var z = Z0 + (Z1 - Z0) * Math.min(s.t, 1.1);
       var k = P / (P - z);                                   // échelle projetée
       var x = s.nx * vw / 2 * k / K0, y = s.ny * vh / 2 * k / K0;  // projection depuis le point de fuite (centre)
-      var g = grow(x, y);                                    // taille : selon la distance au centre, pas le temps
+      var g = grow(x, y, s.r0);                              // taille : petite à la naissance, grossit vers le bord
       var hw = s.w * g / 2, hh = s.h * g / 2;
       /* fondu d'entrée (naissance) et de sortie (bord de l'écran) */
       var fin = clamp(s.t / 0.22, 0, 1);
