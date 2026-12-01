@@ -1,5 +1,5 @@
 /*!
- * PrestationsTarifs v1.2.0 (03/12/2026) · section tarifs de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * PrestationsTarifs v1.2.1 (03/12/2026) · section tarifs de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (§31, §39).
  *
  * v1.2.0 (§39) : navigation entre les familles.
@@ -15,6 +15,8 @@
  * - CSS injecté (impossible dans le Style panel, états de <html> posés par le module MenuMobile) : le bouton descend
  *   avec la barre du menu quand elle se cache (is-bar-idle), il disparaît quand le menu est ouvert (mnav-open).
  * Mouvement réduit : défilement immédiat, sans transition.
+ * v1.2.1 : clic arrêté avant le défilement d'ancre intégré de Webflow (webflow.js, délégué sur document), qui
+ *   passait après le nôtre et n'ôtait que la hauteur de l'en-tête (famille arrivée sous la barre desktop).
  *
  * « Voir les X autres prestations » (Kevin, 02/12, d'après la section Formules de la fiche Ongles dans Figma) :
  * chaque famille affiche ses 4 premières prestations ; au-delà, un bouton les déplie. Fermé : « Voir les X autres
@@ -218,6 +220,7 @@
     navLinks.forEach(function (a) {
       a.addEventListener('click', function (e) {
         e.preventDefault();
+        e.stopPropagation();
         goTo(a.getAttribute('data-tarifs-link'));
       });
     });
@@ -253,6 +256,7 @@
     sheetLinks.forEach(function (a) {
       a.addEventListener('click', function (e) {
         e.preventDefault();
+        e.stopPropagation();
         closeSheet(true);
         goTo(a.getAttribute('data-tarifs-sheet-link'));
       });
