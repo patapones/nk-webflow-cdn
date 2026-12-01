@@ -45,7 +45,8 @@
  * titre, le texte ni « Faire défiler », chevauchements francs ~0,1 par image, pire image 11 ms.
  * v1.7.0 (02/12, Kevin : trop de photos partent à droite, peu à gauche, en haut, en bas ; trop de chevauchements) :
  * départs équilibrés tout autour du titre (8 secteurs : on vise d'abord ceux qui sont vides, jamais deux fois de suite le
- * même), naissances à des distances plus variées, chevauchement toujours évité par simulation.
+ * même), naissances à des distances plus variées, chevauchement toujours évité par simulation ; moins de photos
+ * (5 desktop, 4 tablette, 3 mobile) et un seul départ à la fois, espacés régulièrement (≈ 1 s en desktop).
  */
 (function () {
   'use strict';
@@ -90,7 +91,7 @@
     var all = stage ? [].slice.call(stage.querySelectorAll('[data-envol-photo]')) : [];
     if (!root || !stage || all.length < 3) { clearTimeout(safety); D.documentElement.classList.remove('nk-envol-wait'); return; }
 
-    var vw, vh, base, inFlight, fadeDist, zone, fadeTxt, GAP, vpx = 0, vpy = 0, tbx = 0, tby = 0;
+    var birthGap = 1, vw, vh, base, inFlight, fadeDist, zone, fadeTxt, GAP, vpx = 0, vpy = 0, tbx = 0, tby = 0;
     var ttlEl = root.querySelector('[data-envol-heading]');
     var txtEl = root.querySelector('[data-envol-text]');
     var scrEl = root.querySelector('[data-envol-scroll]');
@@ -101,7 +102,8 @@
       var rem = parseFloat(getComputedStyle(D.documentElement).fontSize) || 16;
       var w = W.innerWidth;
       base = (w >= 992 ? 13 : w >= 480 ? 9 : 6.5) * rem;      // largeur d'une photo « à hauteur » (z = 0)
-      inFlight = Math.min(w >= 992 ? 6 : w >= 480 ? 5 : 4, all.length);   // moins de photos à la fois (Kevin, 02/12)
+      inFlight = Math.min(w >= 992 ? 5 : w >= 480 ? 4 : 3, all.length);   // peu de photos à la fois (Kevin, 02/12)
+      birthGap = LIFE * 0.72 / inFlight;                     // écart minimal entre deux départs (s)   // moins de photos à la fois (Kevin, 02/12)
       GAP = 2.5 * rem;                                      // espace souhaité entre deux photos
       fadeDist = Math.min(vw, vh) * 0.16;
       fadeTxt = 4 * rem;
@@ -163,7 +165,7 @@
       }
       if (seen < 3) score += 5 * (3 - seen);
       for (var i = 0; i < slots.length; i++) {
-        var o = slots[i]; if (o === s || o.nx === undefined) continue;
+        var o = slots[i]; if (o === s || o.wait || o.nx === undefined) continue;
         for (var j = 0; j < steps.length; j++) {
           var tc = s.t + steps[j], to = o.t + steps[j];
           if (tc > 1 || to > 1 || tc < 0.12 || to < 0.12) continue;     // pas encore visibles ou déjà repartis
@@ -189,7 +191,7 @@
       var count = [], order = [], i;
       for (i = 0; i < SECT; i++) { count.push(0); order.push(i); }
       slots.forEach(function (o) {
-        if (o === s || o.nx === undefined) return;
+        if (o === s || o.wait || o.nx === undefined) return;
         var k = P / (P - (Z0 + (Z1 - Z0) * Math.min(o.t, 1.1)));
         count[sectorOf(vpx + o.nx * vw / 2 * k / K0, vpy + o.ny * vh / 2 * k / K0)]++;
       });
@@ -289,20 +291,25 @@
       return { o: o, out: (s.gone || s.t >= 1 || (s.t > 0.3 && fout <= 0)) && o <= 0.01 };
     }
 
-    var last = 0, running = false, raf = 0;
+    var last = 0, running = false, raf = 0, clock = 0, lastBirth = -99;
     function frame(now) {
       raf = 0;
       if (!running) return;
       var dt = last ? Math.min((now - last) / 1000, 0.05) : 0;   // pas de saut après une pause
       last = now;
+      clock += dt;
       for (var n = 0; n < slots.length; n++) {
         var s = slots[n];
+        if (s.wait) {                                        // en attente : un seul départ à la fois, régulièrement espacés
+          if (clock - lastBirth >= birthGap) { s.wait = false; lastBirth = clock; s.t = 0; s.o = 0; dress(s); draw(s, 0); }
+          continue;
+        }
         s.t += dt / LIFE;
         var st = draw(s, dt);
-        if (st.out) {                                        // sortie (une fois effacée) : une autre photo repart du fond
+        if (st.out) {                                        // sortie (une fois effacée) : la place attend son tour
           var el = take();
           if (el) { release(s.el); s.el = el; }
-          s.t = 0; s.o = 0; dress(s); draw(s, 0);
+          s.wait = true; s.el.style.opacity = '0';
         }
       }
       raf = requestAnimationFrame(frame);
