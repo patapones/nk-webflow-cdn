@@ -1,5 +1,5 @@
 /*!
- * PrestationsHero v1.7.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * PrestationsHero v1.8.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (choix de Kevin du 02/12 : animation EN BOUCLE,
  * piste « envol » du 07/11, réf. vidéo Flying Media Scroll ; les photos s'effacent à l'approche des bords).
  *
@@ -49,6 +49,11 @@
  * et un seul départ à la fois, espacés régulièrement (6 / 5 / 4 en vol, un départ toutes les ~0,8 s en desktop).
  * Focale (Kevin) : point de fuite au centre du héros ; 8 % des photos partent de derrière le titre, les autres juste
  * autour ; équilibre haut / bas / gauche / droite par secteurs (le moins rempli d'abord).
+ * v1.8.0 (02/12, Kevin : des photos apparaissent et disparaissent d'un coup ; plus de départs derrière le titre ; toutes
+ * petites au centre, elles grossissent vers l'extérieur puis s'effacent) : plus de coupure d'un bloc à l'approche d'un
+ * bord ou d'une mention : l'effacement suit l'approche (jamais de retour) ; un tiers part de derrière le titre, les
+ * autres au bord du titre (plus de naissance près des bords) ; naissance plus petite (0,24) et grossissement plus
+ * marqué vers les bords ; voyage un peu plus lent (8,5 s), fondus d'au moins 0,9 s.
  */
 (function () {
   'use strict';
@@ -77,12 +82,12 @@
   var P = 900;              // distance de perspective (px)
   var Z0 = -1500, Z1 = 650; // trajet en profondeur
   var K0 = P / (P - Z0);    // échelle à la naissance
-  var LIFE = 7;             // durée d'un voyage (s)
+  var LIFE = 8.5;           // durée d'un voyage (s)
   var BLUR0 = 8;            // flou au loin, à la naissance (px)
   var NEAR = 1.15, BLURN = 7;
   /* taille selon l'éloignement du centre : petites près du titre, elles grossissent vers les bords (Kevin, 02/12) */
-  var G0 = 0.38, G1 = 1.5, GPOW = 1.6;
-  var FADE = 0.7;             // durée minimale d'un fondu complet (s) // au-delà de cette échelle, la photo redevient floue (trop près de l'œil), jusqu'à BLURN px
+  var G0 = 0.24, G1 = 1.6, GPOW = 1.7;
+  var FADE = 0.9;             // durée minimale d'un fondu complet (s) // au-delà de cette échelle, la photo redevient floue (trop près de l'œil), jusqu'à BLURN px
   var EASE_OUT = 'cubic-bezier(.22,1,.36,1)';
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -212,8 +217,8 @@
           if (Math.abs(dx) > 1e-3) ux = ((dx > 0 ? tcx + tbx + pw : tcx - tbx - pw)) / dx;
           if (Math.abs(dy) > 1e-3) uy = ((dy > 0 ? tcy + tby + ph : tcy - tby - ph)) / dy;
           var tc = Math.max(0.05, Math.min(ux > 0 ? ux : 1e9, uy > 0 ? uy : 1e9));
-          var rr = Math.random() < 0.08 ? tc * (0.6 + Math.random() * 0.3)       // quelques-unes (peu) partent de derrière le titre
-                                        : tc * (1.04 + Math.random() * 0.5);      // la plupart juste autour
+          var rr = Math.random() < 0.35 ? tc * (0.2 + Math.random() * 0.6)       // un tiers part de derrière le titre (toutes petites)
+                                        : tc * (1.02 + Math.random() * 0.2);      // les autres au bord du titre : long trajet jusqu'aux bords
           var nx = ca * rr, ny = sa * rr;
           var bx = Math.abs(vpx + nx * vw / 2) + pw, by = Math.abs(vpy + ny * vh / 2) + ph;
           if (bx > vw * 0.44 || by > vh * 0.44) {                // trop près du bord : on raccourcit
@@ -234,7 +239,7 @@
       s.nx = best.nx; s.ny = best.ny;            // position à la naissance (fraction des demi-largeur / demi-hauteur)
       s.r0 = rad0(s.nx, s.ny, s.t);
       s.r1 = undefined;                          // distance au centre au moment où elle devient visible
-      s.gone = false; s.fading = false; s.peak = 0;
+      s.gone = false; s.fading = false; s.peak = 0; s.cap = undefined;
       s.f = best.f;
       size(s);
     }
@@ -284,8 +289,11 @@
       var fend = clamp((1 - s.t) / 0.1, 0, 1);              // fin du voyage : toujours en fondu
       var target = (el.complete && el.naturalWidth) ? Math.min(fin, fout, ftx, fend) : 0;   // jamais une image pas encore chargée
       /* une seule vie : dès qu'elle commence à s'effacer (bord, texte, fin), elle s'efface jusqu'au bout et ne revient pas */
-      if (s.fading) target = 0;
-      else if (s.peak > 0.3 && target < s.peak * 0.6) { s.fading = true; target = 0; }
+      if (fin >= 1 && s.peak > 0.3) {                        // une fois apparue, elle ne fait que s'effacer, au rythme de
+        s.cap = Math.min(s.cap === undefined ? 1 : s.cap, target);   // son approche du bord (jamais de retour)
+        target = s.cap;
+        if (target < 0.98) s.fading = true;
+      }
       /* l'opacité suit la cible sans jamais aller plus vite qu'un fondu de FADE s : plus d'apparition ni de disparition sèche */
       if (dt === undefined || s.o === undefined) s.o = target;
       else s.o += clamp(target - s.o, -dt / FADE, dt / FADE);
