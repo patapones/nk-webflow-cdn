@@ -39,8 +39,9 @@
  * la photo se floute doucement derrière lui (4 px, 0,9 s) ; le flou s'efface dès la sortie, pendant que le volet redescend.
  * v1.10.0 (01/12, Kevin : « trop tard ») : le flou démarre avec le volet et progresse en douceur pendant toute la
  * montée, puis continue un peu une fois le volet en place (0 → 2,5 px en 1,4 s, sine.inOut ; 4 px jugé trop fort).
- * v1.11.0 (01/12, Kevin : sortie « plus rapide ») : à la sortie, la timeline est rejouée à l'envers deux fois plus
- * vite (≈ 0,5 s au lieu de 1 s), le flou s'efface en 0,3 s, délai avant la sortie ramené à 0,08 s.
+ * v1.11.0 (01/12, Kevin : sortie « plus rapide ») : sortie directe : volet et textes redescendent ensemble tout de suite
+ * (0,5 s, power2.in ; textes 0,35 s), le flou s'efface en 0,3 s, délai avant la sortie ramené à 0,08 s ; une nouvelle
+ * entrée repart de la position atteinte (timeline recalculée), sans saut.
  * Dépendances : GSAP (SplitText n'est plus nécessaire pour ce module).
  */
 (function () {
@@ -134,7 +135,7 @@
       var texts = [ex, go].filter(Boolean);
       gsap.set(texts, { y: 100, opacity: 0 });
       // flou progressif de la photo, du début de la montée jusqu'un peu après (hors timeline : il ne retarde pas la sortie)
-      var blur = null;
+      var blur = null, outs = [];
       if (img) gsap.set(img, { filter: 'blur(0px)' });
       function blurIn() { if (!open || !img) return; if (blur) blur.kill(); blur = gsap.to(img, { filter: 'blur(2.5px)', duration: 1.4, ease: 'sine.inOut' }); }
       function blurOut() { if (!img) return; if (blur) blur.kill(); blur = gsap.to(img, { filter: 'blur(0px)', duration: .3, ease: 'power1.out' }); }
@@ -150,12 +151,17 @@
         if (open) return; open = true; it.setAttribute('data-blog-open', '');
         if (!roll.isActive()) roll.restart();
         blurIn();   // le flou part avec le volet et le dépasse un peu
-        tl.timeScale(1).play();
+        outs.forEach(function (t) { t.kill(); }); outs = [];
+        tl.invalidate().restart();   // repart de la position atteinte (départs recalculés), sans saut
       }
       function leave() {
         if (!open) return; open = false; it.removeAttribute('data-blog-open');
         blurOut();
-        tl.timeScale(2).reverse();   // sortie deux fois plus rapide que l'entrée
+        // sortie directe et rapide : tout redescend ensemble, tout de suite
+        tl.pause();
+        outs = [gsap.to(panel, { yPercent: 100, duration: .5, ease: 'power2.in' })];
+        if (texts.length) outs.push(gsap.to(texts, { y: 100, opacity: 0, duration: .35, ease: 'power2.in' }));
+        if (img) outs.push(gsap.to(img, { scale: 1, duration: .5, ease: 'power2.inOut' }));
       }
       // sortie différée de 0,08 s : passer de la photo au titre (ou l'inverse) ne referme pas le volet
       function leaveSoon() { if (tLeave) clearTimeout(tLeave); tLeave = setTimeout(function () { tLeave = null; leave(); }, 80); }
@@ -170,7 +176,7 @@
 
       offs.push(function () {
         zones.forEach(function (z) { z.removeEventListener('pointerenter', pe); z.removeEventListener('pointerleave', pl); });
-        if (tLeave) clearTimeout(tLeave); tl.kill(); if (blur) blur.kill();
+        if (tLeave) clearTimeout(tLeave); tl.kill(); if (blur) blur.kill(); outs.forEach(function (t) { t.kill(); });
         link.removeEventListener('focus', fi); link.removeEventListener('blur', leave);
         roll.kill(); gsap.killTweensOf(all); gsap.killTweensOf(A); gsap.killTweensOf(B);
         gsap.set(all, { clearProps: 'all' });
