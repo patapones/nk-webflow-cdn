@@ -1,5 +1,5 @@
 /*!
- * PrestationsHero v1.4.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * PrestationsHero v1.5.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (choix de Kevin du 02/12 : animation EN BOUCLE,
  * piste « envol » du 07/11, réf. vidéo Flying Media Scroll ; les photos s'effacent à l'approche des bords).
  *
@@ -32,6 +32,9 @@
  * v1.4.0 (02/12, Kevin : des photos apparaissent et disparaissent d'un coup) : l'opacité ne change jamais plus vite
  * qu'un fondu de 0,7 s ; une photo ne repart qu'une fois effacée ; fin du voyage toujours en fondu ; les départs qui
  * resteraient visibles trop peu de temps ou traverseraient la zone du paragraphe sont écartés.
+ * v1.5.0 (02/12, Kevin : des photos grossissent trop vite au milieu, sur le titre) : la taille ne dépend plus du
+ * temps mais de la distance au centre : petites près du titre (0,38), elles grossissent en filant vers les bords
+ * (jusqu'à ~1,9) ; flou de près au-delà de 1,15 ; moins de départs près du centre (15 %, et pas au centre même).
  */
 (function () {
   'use strict';
@@ -62,7 +65,9 @@
   var K0 = P / (P - Z0);    // échelle à la naissance
   var LIFE = 7;             // durée d'un voyage (s)
   var BLUR0 = 8;            // flou au loin, à la naissance (px)
-  var NEAR = 1.3, BLURN = 7;
+  var NEAR = 1.15, BLURN = 7;
+  /* taille selon l'éloignement du centre : petites près du titre, elles grossissent vers les bords (Kevin, 02/12) */
+  var G0 = 0.38, G1 = 1.5, GPOW = 1.6;
   var FADE = 0.7;             // durée minimale d'un fondu complet (s) // au-delà de cette échelle, la photo redevient floue (trop près de l'œil), jusqu'à BLURN px
   var EASE_OUT = 'cubic-bezier(.22,1,.36,1)';
 
@@ -109,9 +114,13 @@
 
     /* naissance : on essaie plusieurs départs et on garde celui dont la trajectoire croisera le moins les autres photos
        (simulation sur la suite du voyage) ; jusqu'aux coins, centre aéré, une sur cinq près du centre (gros plan) */
+    function grow(x, y) {
+      var rad = Math.max(Math.abs(x) / (vw / 2), Math.abs(y) / (vh / 2));
+      return G0 + G1 * Math.pow(clamp((rad - 0.15) / 0.85, 0, 1), GPOW);
+    }
     function proj(nx, ny, w, h, t) {
       var k = P / (P - (Z0 + (Z1 - Z0) * t));
-      var x = nx * vw / 2 * k / K0, y = ny * vh / 2 * k / K0, hw = w * k / 2, hh = h * k / 2;
+      var x = nx * vw / 2 * k / K0, y = ny * vh / 2 * k / K0, g = grow(x, y), hw = w * g / 2, hh = h * g / 2;
       var e = Math.min(vw / 2 - (Math.abs(x) + hw), vh / 2 - (Math.abs(y) + hh));
       return { l: x - hw, r: x + hw, t: y - hh, b: y + hh, a: 4 * hw * hh, on: e > -fadeDist * 0.35, in: e > fadeDist * 0.65 };
     }
@@ -145,8 +154,8 @@
       var best = null;
       for (var c = 0; c < 16; c++) {
         var a = Math.random() * Math.PI * 2, nx, ny, rr;
-        if (Math.random() < 0.2) rr = 0.04 + Math.random() * 0.12;      // près du centre : gros plan jusqu'à « l'œil »
-        else rr = 0.2 + Math.random() * 0.45;                            // elles filent ensuite vers les coins
+        if (Math.random() < 0.15) rr = 0.1 + Math.random() * 0.1;       // quelques-unes partent près du centre (restent petites)
+        else rr = 0.22 + Math.random() * 0.43;                           // elles filent ensuite vers les coins
         nx = Math.cos(a) * rr * 1.15; ny = Math.sin(a) * rr;
         var f = 0.85 + Math.random() * 0.3, w = base * f, sc = crowd(s, nx, ny, w, w * ar);
         if (!best || sc < best.sc) best = { nx: nx, ny: ny, f: f, sc: sc };
@@ -184,7 +193,8 @@
       var z = Z0 + (Z1 - Z0) * Math.min(s.t, 1.1);
       var k = P / (P - z);                                   // échelle projetée
       var x = s.nx * vw / 2 * k / K0, y = s.ny * vh / 2 * k / K0;  // projection depuis le point de fuite (centre)
-      var hw = s.w * k / 2, hh = s.h * k / 2;
+      var g = grow(x, y);                                    // taille : selon la distance au centre, pas le temps
+      var hw = s.w * g / 2, hh = s.h * g / 2;
       /* fondu d'entrée (naissance) et de sortie (bord de l'écran) */
       var fin = clamp(s.t / 0.22, 0, 1);
       var edge = Math.min(vw / 2 - (Math.abs(x) + hw), vh / 2 - (Math.abs(y) + hh));
@@ -201,10 +211,10 @@
       if (dt === undefined || s.o === undefined) s.o = target;
       else s.o += clamp(target - s.o, -dt / FADE, dt / FADE);
       var o = s.o;
-      el.style.transform = 'translate3d(' + (x - s.w / 2).toFixed(2) + 'px,' + (y - s.h / 2).toFixed(2) + 'px,0) scale(' + k.toFixed(4) + ')';
+      el.style.transform = 'translate3d(' + (x - s.w / 2).toFixed(2) + 'px,' + (y - s.h / 2).toFixed(2) + 'px,0) scale(' + g.toFixed(4) + ')';
       el.style.opacity = o.toFixed(3);
       var far = s.t < 0.25 ? BLUR0 * (1 - s.t / 0.25) : 0;   // profondeur de champ : floue au loin…
-      var near = k > NEAR ? Math.min(BLURN, (k - NEAR) * 4) : 0; // … nette à mi-distance, floue trop près
+      var near = g > NEAR ? Math.min(BLURN, (g - NEAR) * 6) : 0; // … nette à mi-distance, floue trop près (vers les bords)
       var b = Math.max(far, near, (1 - fout) * 3);           // et se brouille un peu en approchant du bord
       if (b > 0.05) { el.style.filter = 'blur(' + b.toFixed(2) + 'px)'; s.blur = true; }
       else if (s.blur) { el.style.filter = 'none'; s.blur = false; }
