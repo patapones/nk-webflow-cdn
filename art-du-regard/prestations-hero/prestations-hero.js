@@ -1,5 +1,5 @@
 /*!
- * PrestationsHero v1.8.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * PrestationsHero v1.9.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (choix de Kevin du 02/12 : animation EN BOUCLE,
  * piste « envol » du 07/11, réf. vidéo Flying Media Scroll ; les photos s'effacent à l'approche des bords).
  *
@@ -54,6 +54,10 @@
  * bord ou d'une mention : l'effacement suit l'approche (jamais de retour) ; un tiers part de derrière le titre, les
  * autres au bord du titre (plus de naissance près des bords) ; naissance plus petite (0,24) et grossissement plus
  * marqué vers les bords ; voyage un peu plus lent (8,5 s), fondus d'au moins 0,9 s.
+ * v1.9.0 (02/12, Kevin : des photos disparaissent avant d'avoir atteint leur taille et quitté le héros ; elles stagnent
+ * près du titre) : la perspective pure est remplacée par un trajet garanti, du point de naissance jusqu'au-delà du bord :
+ * départ franc (60 % de la vitesse moyenne) puis accélération douce, taille maximale en arrivant au bord, effacement
+ * seulement en sortant du héros ; trajets choisis pour ne pas traverser le texte ni les mentions ; voyage 7,5 s.
  */
 (function () {
   'use strict';
@@ -79,15 +83,14 @@
   var safety = setTimeout(function () { D.documentElement.classList.remove('nk-envol-wait'); }, 3000);
 
   /* réglages */
-  var P = 900;              // distance de perspective (px)
-  var Z0 = -1500, Z1 = 650; // trajet en profondeur
-  var K0 = P / (P - Z0);    // échelle à la naissance
-  var LIFE = 8.5;           // durée d'un voyage (s)
-  var BLUR0 = 8;            // flou au loin, à la naissance (px)
-  var NEAR = 1.15, BLURN = 7;
-  /* taille selon l'éloignement du centre : petites près du titre, elles grossissent vers les bords (Kevin, 02/12) */
+  var LIFE = 7.5;           // durée d'un voyage, du titre jusqu'au-delà du bord (s)
+  var A0 = 0.6;             // vitesse de départ (fraction de la vitesse moyenne) : pas de stagnation près du titre
+  var REND = 1.4;           // fin du trajet : au-delà du bord (1 = bord du héros)
+  var BLUR0 = 8;            // flou à la naissance (px)
+  var NEAR = 1.15, BLURN = 7; // au-delà de cette taille, la photo redevient floue (trop près de l'œil)
+  /* taille : toute petite à la naissance, elle grossit en approchant du bord, taille maximale au bord (Kevin, 02/12) */
   var G0 = 0.24, G1 = 1.6, GPOW = 1.7;
-  var FADE = 0.9;             // durée minimale d'un fondu complet (s) // au-delà de cette échelle, la photo redevient floue (trop près de l'œil), jusqu'à BLURN px
+  var FADE = 0.9;           // durée minimale d'un fondu complet (s)
   var EASE_OUT = 'cubic-bezier(.22,1,.36,1)';
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -147,37 +150,28 @@
     /* naissance : on essaie plusieurs départs et on garde celui dont la trajectoire croisera le moins les autres photos
        (simulation sur la suite du voyage) ; jusqu'aux coins, centre aéré, une sur cinq près du centre (gros plan) */
     /* taille : chaque photo naît petite (G0) et grossit selon le chemin parcouru depuis sa naissance jusqu'au bord */
-    function grow(x, y, r0) {
-      var rad = Math.max(Math.abs(x) / (vw / 2), Math.abs(y) / (vh / 2));
-      return G0 + G1 * Math.pow(clamp((rad - r0) / Math.max(1 - r0, 0.2), 0, 1), GPOW);
-    }
-    function rad0(nx, ny, t) {                   // distance au centre (0 → 1 = bord) au moment t
-      return Math.max(Math.abs(nx), Math.abs(ny)) * P / (P - (Z0 + (Z1 - Z0) * t)) / K0;
-    }
-    function proj(nx, ny, w, h, t, r0) {
-      var k = P / (P - (Z0 + (Z1 - Z0) * t));
-      var x = vpx + nx * vw / 2 * k / K0, y = vpy + ny * vh / 2 * k / K0, g = grow(x, y, r0), hw = w * g / 2, hh = h * g / 2;
+    /* trajet : du point de naissance (r0) jusqu'au-delà du bord (REND), départ franc puis accélération douce */
+    function pathR(r0, t) { var e = t * (A0 + (1 - A0) * t); return r0 + (REND - r0) * e; }
+    function gAt(r, r0) { return G0 + G1 * Math.pow(clamp((r - r0) / Math.max(1 - r0, 0.2), 0, 1), GPOW); }
+    function proj(dx, dy, r0, w, h, t) {
+      var r = pathR(r0, t), x = dx * r * vw / 2, y = dy * r * vh / 2, g = gAt(r, r0), hw = w * g / 2, hh = h * g / 2;
       var e = Math.min(vw / 2 - (Math.abs(x) + hw), vh / 2 - (Math.abs(y) + hh));
-      return { l: x - hw, r: x + hw, t: y - hh, b: y + hh, a: 4 * hw * hh, on: e > -fadeDist * 0.35, in: e > fadeDist * 0.65 };
+      return { l: x - hw, r: x + hw, t: y - hh, b: y + hh, a: 4 * hw * hh, on: r < 1.05, in: e > 0, rr: r };
     }
-    function crowd(s, nx, ny, w, h) {
-      var r0 = rad0(nx, ny, s.t);
+    function crowd(s, dx, dy, r0, w, h) {
       var score = 0, steps = [0, 0.06, 0.12, 0.18, 0.26, 0.34, 0.44, 0.56, 0.7];
-      /* durée de vie : une photo doit rester bien visible un moment (sinon elle « apparaît et disparaît ») */
-      var seen = 0;
-      for (var q = 0.2; q <= 0.81; q += 0.1) {
-        var c = proj(nx, ny, w, h, Math.max(q, s.t), r0);
-        var inZone = zones.some(function (zz) { return c.r > zz.l - fadeTxt && c.l < zz.r + fadeTxt && c.b > zz.t - fadeTxt && c.t < zz.b + fadeTxt; });
-        if (inZone) score += 2;
-        else if (c.in) seen++;
+      /* le trajet ne doit pas traverser le texte ni les mentions (sinon la photo s'effacerait en route) */
+      for (var q = 0.1; q <= 0.91; q += 0.08) {
+        var c = proj(dx, dy, r0, w, h, Math.max(q, s.t));
+        if (c.rr > 1.05) break;
+        if (zones.some(function (zz) { return c.r > zz.l - fadeTxt && c.l < zz.r + fadeTxt && c.b > zz.t - fadeTxt && c.t < zz.b + fadeTxt; })) score += 6;
       }
-      if (seen < 3) score += 5 * (3 - seen);
       for (var i = 0; i < slots.length; i++) {
-        var o = slots[i]; if (o === s || o.wait || o.nx === undefined) continue;
+        var o = slots[i]; if (o === s || o.wait || o.dx === undefined) continue;
         for (var j = 0; j < steps.length; j++) {
           var tc = s.t + steps[j], to = o.t + steps[j];
-          if (tc > 1 || to > 1 || tc < 0.12 || to < 0.12) continue;     // pas encore visibles ou déjà repartis
-          var a = proj(nx, ny, w, h, tc, r0), b = proj(o.nx, o.ny, o.w, o.h, to, o.r0);
+          if (tc > 1 || to > 1 || tc < 0.1 || to < 0.1) continue;
+          var a = proj(dx, dy, r0, w, h, tc), b = proj(o.dx, o.dy, o.r0, o.w, o.h, to);
           if (!a.on || !b.on) continue;
           var ow = Math.min(a.r, b.r) - Math.max(a.l, b.l), oh = Math.min(a.b, b.b) - Math.max(a.t, b.t);
           if (ow > -GAP && oh > -GAP) score += (Math.max(ow, 0) + GAP) * (Math.max(oh, 0) + GAP) / Math.min(a.a, b.a);
@@ -199,9 +193,9 @@
       var count = [], order = [], i;
       for (i = 0; i < SECT; i++) { count.push(0); order.push(i); }
       slots.forEach(function (o) {
-        if (o === s || o.wait || o.nx === undefined) return;
-        var k = P / (P - (Z0 + (Z1 - Z0) * Math.min(o.t, 1.1)));
-        count[sectorOf(vpx + o.nx * vw / 2 * k / K0, vpy + o.ny * vh / 2 * k / K0)]++;
+        if (o === s || o.wait || o.dx === undefined) return;
+        var rr = pathR(o.r0, Math.min(o.t, 1));
+        count[sectorOf(o.dx * rr * vw / 2, o.dy * rr * vh / 2)]++;
       });
       if (lastSect >= 0) count[lastSect] += 0.5;               // pas deux départs de suite au même endroit
       order.sort(function (p, q) { return (count[p] - count[q]) || (Math.random() - 0.5); });
@@ -229,16 +223,17 @@
           var px = vpx + nx * vw / 2, py = vpy + ny * vh / 2;
           var born = zones.some(function (zz) { return px + pw > zz.l && px - pw < zz.r && py + ph > zz.t && py - ph < zz.b; });
           if (born) continue;                                 // jamais une naissance sur le texte ou « Faire défiler »
-          var sc = crowd(s, nx, ny, w, w * ar);
+          var m = Math.max(Math.abs(nx), Math.abs(ny), 0.02);
+          var sc = crowd(s, nx / m, ny / m, m, w, w * ar);
           if (!cand || sc < cand.sc) cand = { nx: nx, ny: ny, f: f, sc: sc, sec: sec };
         }
         if (cand) best = cand;
       }
       if (!best) best = spare;
       lastSect = best.sec;
-      s.nx = best.nx; s.ny = best.ny;            // position à la naissance (fraction des demi-largeur / demi-hauteur)
-      s.r0 = rad0(s.nx, s.ny, s.t);
-      s.r1 = undefined;                          // distance au centre au moment où elle devient visible
+      var bm = Math.max(Math.abs(best.nx), Math.abs(best.ny), 0.02);
+      s.dx = best.nx / bm; s.dy = best.ny / bm;  // direction (bord = 1 sur l'axe dominant)
+      s.r0 = bm;                                 // distance au centre à la naissance (0 = centre, 1 = bord)
       s.gone = false; s.fading = false; s.peak = 0; s.cap = undefined;
       s.f = best.f;
       size(s);
@@ -268,48 +263,40 @@
     makeSlots();
 
     function draw(s, dt) {
-      var z = Z0 + (Z1 - Z0) * Math.min(s.t, 1.1);
-      var k = P / (P - z);                                   // échelle projetée
-      var x = vpx + s.nx * vw / 2 * k / K0, y = vpy + s.ny * vh / 2 * k / K0;  // projection depuis le point de fuite (titre)
-      /* taille : petite tant qu'elle n'est pas apparue, puis grossit selon le chemin parcouru depuis son apparition */
-      var radNow = Math.max(Math.abs(x) / (vw / 2), Math.abs(y) / (vh / 2));
-      var g = grow(x, y, s.r1 !== undefined ? s.r1 : radNow);
+      var r = pathR(s.r0, Math.min(s.t, 1));
+      var x = s.dx * r * vw / 2, y = s.dy * r * vh / 2;
+      var g = gAt(r, s.r0);                                  // toute petite à la naissance, taille maximale au bord
       var hw = s.w * g / 2, hh = s.h * g / 2;
-      /* fondu d'entrée (naissance) et de sortie (bord de l'écran) */
-      var fin = clamp(s.t / 0.22, 0, 1);
-      var edge = Math.min(vw / 2 - (Math.abs(x) + hw), vh / 2 - (Math.abs(y) + hh));
-      var fout = clamp((edge + fadeDist * 0.35) / fadeDist, 0, 1);
+      var fin = clamp(s.t / 0.12, 0, 1);                     // apparition
+      var fout = clamp((1.3 - r) / 0.3, 0, 1);               // effacement seulement en sortant du héros (centre au-delà du bord)
       var el = s.el;
       var ftx = 1;
-      for (var zi = 0; zi < zones.length; zi++) {           // s'efface en approchant du paragraphe ou de « Faire défiler »
+      for (var zi = 0; zi < zones.length; zi++) {           // sécurité : s'efface si elle approche du texte ou d'une mention
         var zz = zones[zi];
         var gap = Math.max(zz.l - (x + hw), (x - hw) - zz.r, zz.t - (y + hh), (y - hh) - zz.b);
         ftx = Math.min(ftx, clamp(gap / fadeTxt, 0, 1));
       }
-      var fend = clamp((1 - s.t) / 0.1, 0, 1);              // fin du voyage : toujours en fondu
-      var target = (el.complete && el.naturalWidth) ? Math.min(fin, fout, ftx, fend) : 0;   // jamais une image pas encore chargée
-      /* une seule vie : dès qu'elle commence à s'effacer (bord, texte, fin), elle s'efface jusqu'au bout et ne revient pas */
-      if (fin >= 1 && s.peak > 0.3) {                        // une fois apparue, elle ne fait que s'effacer, au rythme de
-        s.cap = Math.min(s.cap === undefined ? 1 : s.cap, target);   // son approche du bord (jamais de retour)
+      var target = (el.complete && el.naturalWidth) ? Math.min(fin, fout, ftx) : 0;   // jamais une image pas encore chargée
+      if (fin >= 1 && s.peak > 0.3) {                        // une fois apparue, elle ne fait que s'effacer (jamais de retour)
+        s.cap = Math.min(s.cap === undefined ? 1 : s.cap, target);
         target = s.cap;
         if (target < 0.98) s.fading = true;
       }
-      /* l'opacité suit la cible sans jamais aller plus vite qu'un fondu de FADE s : plus d'apparition ni de disparition sèche */
+      /* l'opacité suit la cible sans jamais aller plus vite qu'un fondu de FADE s */
       if (dt === undefined || s.o === undefined) s.o = target;
       else s.o += clamp(target - s.o, -dt / FADE, dt / FADE);
       var o = s.o;
-      if (s.r1 === undefined && o > 0.05) s.r1 = radNow;
       if (o > (s.peak || 0)) s.peak = o;
-      if (s.fading && o < 0.02) s.gone = true;               // effacée : elle repart du fond
+      if (s.fading && o < 0.02) s.gone = true;
       el.style.transform = 'translate3d(' + (x - s.w / 2).toFixed(2) + 'px,' + (y - s.h / 2).toFixed(2) + 'px,0) scale(' + g.toFixed(4) + ')';
       el.style.opacity = o.toFixed(3);
-      var far = s.t < 0.25 ? BLUR0 * (1 - s.t / 0.25) : 0;   // profondeur de champ : floue au loin…
-      var near = g > NEAR ? Math.min(BLURN, (g - NEAR) * 6) : 0; // … nette à mi-distance, floue trop près (vers les bords)
-      var b = Math.max(far, near, (1 - fout) * 3);           // et se brouille un peu en approchant du bord
+      var far = s.t < 0.12 ? BLUR0 * (1 - s.t / 0.12) : 0;   // profondeur de champ : floue au loin…
+      var near = g > NEAR ? Math.min(BLURN, (g - NEAR) * 6) : 0; // … nette à mi-chemin, floue trop près (vers les bords)
+      var b = Math.max(far, near);
       if (b > 0.05) { el.style.filter = 'blur(' + b.toFixed(2) + 'px)'; s.blur = true; }
       else if (s.blur) { el.style.filter = 'none'; s.blur = false; }
       el.style.zIndex = String(Math.round(s.t * 100));
-      return { o: o, out: (s.gone || s.t >= 1 || (s.t > 0.3 && fout <= 0)) && o <= 0.01 };
+      return { o: o, out: (s.gone || s.t >= 1) && o <= 0.01 || s.t >= 1.2 };
     }
 
     var last = 0, running = false, raf = 0, clock = 0, lastBirth = -99;
