@@ -1,5 +1,5 @@
 /*!
- * Blog v1.3.0 · cartes « Comprendre avant de choisir » (L'Art du Regard, accueil) · module NK Studio créa
+ * Blog v1.4.0 · cartes « Comprendre avant de choisir » (L'Art du Regard, accueil) · module NK Studio créa
  * Montage : 13-webflow/blog-montage.md · fiche : 13-webflow/demo-blog/FICHE-WEBFLOW-BLOG.md · animation validée par Kevin le 07/11/2026
  *
  * Ciblage par attributs data-blog-* uniquement (aucune classe). Au survol d'une carte (souris) ou au focus clavier :
@@ -19,6 +19,10 @@
  * que depuis un volet entièrement refermé.
  * v1.3.0 (01/12, Kevin) : l'extrait apparaît en FONDU ligne par ligne (plus de montée derrière un cache) ;
  * le volet est à 50 % d'opacité (Style panel).
+ * v1.4.0 (01/12, Kevin : « trop saccadé, trop mécanique ») : une seule respiration : volet qui monte en ralentissant
+ * (expo.out, plus d'accélération puis freinage), lignes en fondu + léger glissement (0,35 em) qui démarrent pendant
+ * la montée du volet et se chevauchent (sine.out, 0,95 s, 0,07 s d'écart), « Poursuivre la lecture » dans la même
+ * cascade ; sortie plus douce.
  * Dépendances : GSAP + SplitText (réglages GSAP du site).
  */
 (function () {
@@ -123,28 +127,29 @@
         stopAll();
         if (!closed) {
           // retour pendant la disparition : on repart à l'envers depuis l'état en cours, sans attente
-          tw.push(gsap.to(panel, { clipPath: 'inset(0% 0 0% 0)', duration: .5, ease: SOFT }));
+          tw.push(gsap.to(panel, { clipPath: 'inset(0% 0 0% 0)', duration: .6, ease: 'expo.out' }));
           if (img) tw.push(gsap.to(img, { scale: 1.06, duration: 1, ease: SOFT }));
-          if (lines.length) tw.push(gsap.to(lines, { autoAlpha: 1, duration: .4, ease: SOFT, stagger: .04 }));
-          if (go) tw.push(gsap.to(go, { autoAlpha: 1, y: 0, duration: .4, ease: SOFT }));
+          if (lines.length) tw.push(gsap.to(lines, { autoAlpha: 1, y: 0, duration: .6, ease: 'sine.out', stagger: .04 }));
+          if (go) tw.push(gsap.to(go, { autoAlpha: 1, y: 0, duration: .6, ease: 'sine.out' }));
           return;
         }
         closed = false;
-        // entrée complète depuis un volet fermé : lignes cachées, puis fondu de haut en bas
-        gsap.set(lines, { autoAlpha: 0 });
-        tw.push(gsap.to(panel, { clipPath: 'inset(0% 0 0% 0)', duration: .75, ease: EASE }));
-        if (img) tw.push(gsap.to(img, { scale: 1.06, duration: 1.2, ease: SOFT }));
-        if (lines.length) tw.push(gsap.to(lines, { autoAlpha: 1, duration: .6, ease: 'power1.out', stagger: .09, delay: .35 }));
-        if (go) { gsap.set(go, { autoAlpha: 0, y: 8 }); tw.push(gsap.to(go, { autoAlpha: 1, y: 0, duration: .5, ease: SOFT, delay: .55 })); }
+        // entrée complète depuis un volet fermé : une seule cascade continue (volet, lignes, lien)
+        gsap.set(lines, { autoAlpha: 0, y: '0.35em' });
+        tw.push(gsap.to(panel, { clipPath: 'inset(0% 0 0% 0)', duration: 1, ease: 'expo.out' }));
+        if (img) tw.push(gsap.to(img, { scale: 1.06, duration: 1.4, ease: 'power2.out' }));
+        if (lines.length) tw.push(gsap.to(lines, { autoAlpha: 1, y: 0, duration: .95, ease: 'sine.out', stagger: .07, delay: .18 }));
+        if (go) { gsap.set(go, { autoAlpha: 0, y: '0.35em' });
+          tw.push(gsap.to(go, { autoAlpha: 1, y: 0, duration: .95, ease: 'sine.out', delay: .18 + lines.length * .07 + .05 })); }
       }
       function leave() {
         if (!open) return; open = false; it.removeAttribute('data-blog-open');
         stopAll();
         // l'extrait s'efface en fondu, toutes les lignes ensemble (rapide)
-        if (lines.length) tw.push(gsap.to(lines, { autoAlpha: 0, duration: .3, ease: 'power1.in' }));
-        if (go) tw.push(gsap.to(go, { autoAlpha: 0, y: -6, duration: .3, ease: 'power2.in' }));
+        if (lines.length) tw.push(gsap.to(lines, { autoAlpha: 0, duration: .4, ease: 'sine.inOut' }));
+        if (go) tw.push(gsap.to(go, { autoAlpha: 0, duration: .4, ease: 'sine.inOut' }));
         // le volet repart vers le haut : son bas remonte
-        tw.push(gsap.to(panel, { clipPath: 'inset(0% 0 100% 0)', duration: .7, ease: EASE, delay: .15,
+        tw.push(gsap.to(panel, { clipPath: 'inset(0% 0 100% 0)', duration: .8, ease: 'power3.inOut', delay: .12,
           onComplete: function () { if (!open) { gsap.set(panel, { clipPath: 'inset(100% 0 0% 0)' }); closed = true; } } }));
         if (img) tw.push(gsap.to(img, { scale: 1, duration: 1.2, ease: SOFT }));
       }
