@@ -47,7 +47,7 @@
  * départs équilibrés tout autour du titre (8 secteurs : on vise d'abord ceux qui sont vides, jamais deux fois de suite le
  * même), naissances à des distances plus variées, chevauchement toujours évité par simulation ; moins de photos
  * et un seul départ à la fois, espacés régulièrement (6 / 5 / 4 en vol, un départ toutes les ~0,8 s en desktop).
- * Focale (Kevin) : point de fuite au centre du héros ; 15 % des photos partent de derrière le titre, les autres juste
+ * Focale (Kevin) : point de fuite au centre du héros ; 8 % des photos partent de derrière le titre, les autres juste
  * autour ; équilibre haut / bas / gauche / droite par secteurs (le moins rempli d'abord).
  */
 (function () {
@@ -212,7 +212,7 @@
           if (Math.abs(dx) > 1e-3) ux = ((dx > 0 ? tcx + tbx + pw : tcx - tbx - pw)) / dx;
           if (Math.abs(dy) > 1e-3) uy = ((dy > 0 ? tcy + tby + ph : tcy - tby - ph)) / dy;
           var tc = Math.max(0.05, Math.min(ux > 0 ? ux : 1e9, uy > 0 ? uy : 1e9));
-          var rr = Math.random() < 0.15 ? tc * (0.25 + Math.random() * 0.5)      // quelques-unes partent de derrière le titre
+          var rr = Math.random() < 0.08 ? tc * (0.6 + Math.random() * 0.3)       // quelques-unes (peu) partent de derrière le titre
                                         : tc * (1.04 + Math.random() * 0.5);      // la plupart juste autour
           var nx = ca * rr, ny = sa * rr;
           var bx = Math.abs(vpx + nx * vw / 2) + pw, by = Math.abs(vpy + ny * vh / 2) + ph;
