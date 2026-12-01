@@ -198,9 +198,9 @@
       if (lastSect >= 0) count[lastSect] += 0.5;               // pas deux départs de suite au même endroit
       order.sort(function (p, q) { return (count[p] - count[q]) || (Math.random() - 0.5); });
       var best = null, spare = null;
-      for (var si = 0; si < SECT && !(best && best.sc < 0.6); si++) {
-        var sec = order[si];
-        for (var c = 0; c < 5; c++) {
+      for (var si = 0; si < SECT && !best; si++) {             // le secteur le moins rempli d'abord ; on n'en change que s'il est impossible
+        var sec = order[si], cand = null;
+        for (var c = 0; c < 6; c++) {
           /* naissance autour du titre (jamais derrière), à des distances variées, puis elles filent vers l'extérieur */
           var a = ((sec + 0.12 + Math.random() * 0.76) / SECT) * 2 * Math.PI - Math.PI, ca = Math.cos(a), sa = Math.sin(a);
           var f = 0.85 + Math.random() * 0.3, w = base * f, pw = w * G0 / 2, ph = pw * ar;
@@ -212,9 +212,13 @@
             bx = Math.abs(vpx + nx * vw / 2) + pw; by = Math.abs(vpy + ny * vh / 2) + ph;
             if (bx > vw * 0.46 || by > vh * 0.46) { if (!spare) spare = { nx: nx, ny: ny, f: f, sc: 1e9, sec: sec }; continue; }
           }
-          var sc = crowd(s, nx, ny, w, w * ar) + count[sec] * 1.5;
-          if (!best || sc < best.sc) best = { nx: nx, ny: ny, f: f, sc: sc, sec: sec };
+          var px = vpx + nx * vw / 2, py = vpy + ny * vh / 2;
+          var born = zones.some(function (zz) { return px + pw > zz.l && px - pw < zz.r && py + ph > zz.t && py - ph < zz.b; });
+          if (born) continue;                                 // jamais une naissance sur le texte ou « Faire défiler »
+          var sc = crowd(s, nx, ny, w, w * ar);
+          if (!cand || sc < cand.sc) cand = { nx: nx, ny: ny, f: f, sc: sc, sec: sec };
         }
+        if (cand) best = cand;
       }
       if (!best) best = spare;
       lastSect = best.sec;
