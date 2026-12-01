@@ -1,0 +1,196 @@
+/*!
+ * PrestationsHero v1.0.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (choix de Kevin du 02/12 : animation EN BOUCLE,
+ * piste « envol » du 07/11, réf. vidéo Flying Media Scroll ; les photos s'effacent à l'approche des bords).
+ *
+ * Ciblage par attributs uniquement : [data-envol] (section), [data-envol-stage], [data-envol-photo] (images),
+ * [data-envol-heading], [data-envol-text], [data-envol-scroll]. Mise en page dans le Style panel : sans JavaScript
+ * (canevas du Designer, mouvement réduit), les photos restent posées en mosaïque comme dans Figma.
+ *
+ * Flux : chaque photo naît petite, floue et transparente près du centre (au fond), avance à vitesse constante vers
+ * le visiteur en s'écartant (projection en perspective calculée ici), devient nette, puis s'efface en fondu avant
+ * d'atteindre le bord de l'écran ; elle repart alors du fond avec une autre photo de la réserve. Départs répartis
+ * tout autour (angle d'or). Flux déjà plein à l'ouverture. Une seule vitesse, aucun arrêt ni redémarrage.
+ * Arrêt quand le héros sort de l'écran ou que l'onglet est masqué (reprise au même point).
+ * Textes : entrée unique à l'ouverture. Trait « Faire défiler » : même boucle que l'accueil (courbe symétrique, 3,2 s).
+ * Script hébergé « PrestationsHero », HEAD de la page (ni async ni defer) : masque les textes avant le premier affichage.
+ * Aucune dépendance (requestAnimationFrame + Web Animations).
+ */
+(function () {
+  'use strict';
+  var W = window, D = document;
+  if (W.__nkEnvol) return; W.__nkEnvol = true;
+  var reduce = W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) return;
+
+  /* textes masqués avant l'affichage (seulement si le module tourne) */
+  var css = D.createElement('style');
+  css.id = 'nk-envol-css';
+  css.textContent =
+    'html.nk-envol-wait [data-envol-heading],html.nk-envol-wait [data-envol-text],html.nk-envol-wait [data-envol-scroll],' +
+    'html.nk-envol-wait [data-envol-stage]{opacity:0}' +
+    /* la scène forme un calque (z-index 0) : les photos restent sous le titre, qui garde son mode Difference */
+    '[data-envol-stage].is-envol{z-index:0}' +
+    '[data-envol-stage].is-envol [data-envol-photo]{left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;' +
+    'margin:0!important;visibility:visible!important;display:block!important;filter:none;opacity:0;will-change:transform,opacity;' +
+    'backface-visibility:hidden;border-radius:.375rem!important}';
+  (D.head || D.documentElement).appendChild(css);
+  D.documentElement.classList.add('nk-envol-wait');
+  /* filet de sécurité : jamais de textes cachés plus de 3 s */
+  var safety = setTimeout(function () { D.documentElement.classList.remove('nk-envol-wait'); }, 3000);
+
+  /* réglages */
+  var P = 900;            // distance de perspective (px)
+  var Z0 = -2600, Z1 = 650; // trajet en profondeur
+  var LIFE = 9;           // durée d'un voyage (s)
+  var BLUR0 = 8;          // flou à la naissance (px)
+  var EASE_OUT = 'cubic-bezier(.22,1,.36,1)';
+
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+  function start() {
+    var root = D.querySelector('[data-envol]');
+    var stage = root && root.querySelector('[data-envol-stage]');
+    var all = stage ? [].slice.call(stage.querySelectorAll('[data-envol-photo]')) : [];
+    if (!root || !stage || all.length < 3) { clearTimeout(safety); D.documentElement.classList.remove('nk-envol-wait'); return; }
+
+    var vw, vh, base, inFlight, fadeDist;
+    function measure() {
+      var r = root.getBoundingClientRect();
+      vw = r.width; vh = r.height;
+      var rem = parseFloat(getComputedStyle(D.documentElement).fontSize) || 16;
+      var w = W.innerWidth;
+      base = (w >= 992 ? 13 : w >= 480 ? 9 : 6.5) * rem;      // largeur d'une photo « à hauteur » (z = 0)
+      inFlight = w >= 480 ? Math.min(11, all.length) : Math.min(8, all.length);
+      fadeDist = Math.min(vw, vh) * 0.16;
+    }
+    measure();
+
+    stage.classList.add('is-envol');
+    var pool = all.slice();
+    /* mélange léger pour varier l'ordre d'apparition */
+    for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+
+    var angle = Math.random() * 360;
+    function dress(s) {
+      angle += 137.5 + (Math.random() * 50 - 25);
+      var a = angle * Math.PI / 180;
+      s.r = 0.33 + Math.random() * 0.17;          // distance au centre à z = 0 (fraction de l'écran)
+      s.cx = Math.cos(a); s.cy = Math.sin(a);
+      var img = s.el;
+      var ar = (img.naturalWidth && img.naturalHeight) ? img.naturalHeight / img.naturalWidth : 1.26;
+      s.w = base * (0.85 + Math.random() * 0.3);
+      s.h = s.w * ar;
+      img.style.width = s.w + 'px';
+      img.style.height = s.h + 'px';
+    }
+
+    var slots = [];
+    function take() { return pool.length ? pool.shift() : null; }
+    function release(el) { el.style.opacity = '0'; pool.push(el); }
+
+    function makeSlots() {
+      slots.forEach(function (s) { release(s.el); });
+      slots = [];
+      for (var k = 0; k < inFlight; k++) {
+        var el = take(); if (!el) break;
+        var s = { el: el, t: (k + Math.random() * 0.6) / inFlight };   // flux déjà plein
+        dress(s); slots.push(s);
+      }
+    }
+    makeSlots();
+
+    function draw(s) {
+      var z = Z0 + (Z1 - Z0) * s.t;
+      var k = P / (P - z);                                   // échelle projetée
+      var x = s.cx * s.r * vw * k, y = s.cy * s.r * vh * k;  // position projetée (depuis le centre)
+      var hw = s.w * k / 2, hh = s.h * k / 2;
+      /* fondu d'entrée (naissance) et de sortie (bord de l'écran) */
+      var fin = clamp(s.t / 0.22, 0, 1);
+      var edge = Math.min(vw / 2 - (Math.abs(x) + hw), vh / 2 - (Math.abs(y) + hh));
+      var fout = clamp((edge + fadeDist * 0.35) / fadeDist, 0, 1);
+      var o = Math.min(fin, fout);
+      var el = s.el;
+      el.style.transform = 'translate3d(' + (x - s.w / 2).toFixed(2) + 'px,' + (y - s.h / 2).toFixed(2) + 'px,0) scale(' + k.toFixed(4) + ')';
+      el.style.opacity = o.toFixed(3);
+      var b = s.t < 0.3 ? BLUR0 * (1 - s.t / 0.3) : 0;
+      if (b > 0.05) { el.style.filter = 'blur(' + b.toFixed(2) + 'px)'; s.blur = true; }
+      else if (s.blur) { el.style.filter = 'none'; s.blur = false; }
+      el.style.zIndex = String(Math.round(s.t * 100));
+      return { o: o, out: s.t > 0.4 && fout <= 0 };
+    }
+
+    var last = 0, running = false, raf = 0;
+    function frame(now) {
+      raf = 0;
+      if (!running) return;
+      var dt = last ? Math.min((now - last) / 1000, 0.05) : 0;   // pas de saut après une pause
+      last = now;
+      for (var n = 0; n < slots.length; n++) {
+        var s = slots[n];
+        s.t += dt / LIFE;
+        var st = draw(s);
+        if (s.t >= 1 || st.out) {                            // sortie : une autre photo repart du fond
+          var el = take();
+          if (el) { release(s.el); s.el = el; }
+          s.t = 0; dress(s); draw(s);
+        }
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    function run(on) {
+      if (on === running) return;
+      running = on; last = 0;
+      if (on && !raf) raf = requestAnimationFrame(frame);
+    }
+
+    /* premier affichage : image 0 du flux, puis entrée */
+    slots.forEach(draw);
+    var visible = true, onScreen = true;
+    function sync() { run(visible && onScreen); }
+    if ('IntersectionObserver' in W) {
+      new IntersectionObserver(function (e) { onScreen = e[0].isIntersecting; sync(); }).observe(root);
+    }
+    D.addEventListener('visibilitychange', function () { visible = !D.hidden; sync(); });
+    var rt;
+    W.addEventListener('resize', function () {
+      clearTimeout(rt);
+      rt = setTimeout(function () {
+        var before = inFlight; measure();
+        if (inFlight !== before) makeSlots(); else slots.forEach(function (s) { dress(s); });
+        slots.forEach(draw);
+      }, 150);
+    });
+    sync();
+
+    /* entrée des textes (une fois) */
+    clearTimeout(safety);
+    D.documentElement.classList.remove('nk-envol-wait');
+    var head = root.querySelector('[data-envol-heading]');
+    var txt = root.querySelector('[data-envol-text]');
+    var scr = root.querySelector('[data-envol-scroll]');
+    if (stage.animate) {
+      stage.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1400, easing: 'ease-out', fill: 'backwards' });
+      if (head) {
+        var kids = [].slice.call(head.children);
+        kids.forEach(function (c, i) {
+          c.animate([{ opacity: 0, transform: 'translateY(1.25rem)' }, { opacity: getComputedStyle(c).opacity, transform: 'none' }],
+            { duration: 1200, delay: 250 + i * 140, easing: EASE_OUT, fill: 'backwards' });
+        });
+      }
+      if (txt) txt.animate([{ opacity: 0, transform: 'translateY(.75rem)' }, { opacity: getComputedStyle(txt).opacity, transform: 'none' }],
+        { duration: 1100, delay: 800, easing: EASE_OUT, fill: 'backwards' });
+      if (scr) scr.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, delay: 1100, easing: 'ease-out', fill: 'backwards' });
+      /* trait « Faire défiler » : se remplit de haut en bas puis s'efface par le haut, en boucle (comme l'accueil) */
+      var thumb = root.querySelector('[data-hero-scroll="thumb"]');
+      if (thumb) thumb.animate([
+        { transform: 'translateY(-100%)', easing: 'cubic-bezier(.7,0,.6,.92)' },
+        { transform: 'translateY(0%)', offset: 0.4444, easing: 'cubic-bezier(.4,.08,.3,1)' },
+        { transform: 'translateY(100%)', offset: 0.8889 },
+        { transform: 'translateY(100%)' }
+      ], { duration: 3600, iterations: Infinity });
+    }
+  }
+
+  if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', start); else start();
+})();
