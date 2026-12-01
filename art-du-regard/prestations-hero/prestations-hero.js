@@ -46,7 +46,9 @@
  * v1.7.0 (02/12, Kevin : trop de photos partent à droite, peu à gauche, en haut, en bas ; trop de chevauchements) :
  * départs équilibrés tout autour du titre (8 secteurs : on vise d'abord ceux qui sont vides, jamais deux fois de suite le
  * même), naissances à des distances plus variées, chevauchement toujours évité par simulation ; moins de photos
- * (5 desktop, 4 tablette, 3 mobile) et un seul départ à la fois, espacés régulièrement (≈ 1 s en desktop).
+ * et un seul départ à la fois, espacés régulièrement (6 / 5 / 4 en vol, un départ toutes les ~0,8 s en desktop).
+ * Focale (Kevin) : point de fuite au centre du héros ; 15 % des photos partent de derrière le titre, les autres juste
+ * autour ; équilibre haut / bas / gauche / droite par secteurs (le moins rempli d'abord).
  */
 (function () {
   'use strict';
@@ -91,7 +93,7 @@
     var all = stage ? [].slice.call(stage.querySelectorAll('[data-envol-photo]')) : [];
     if (!root || !stage || all.length < 3) { clearTimeout(safety); D.documentElement.classList.remove('nk-envol-wait'); return; }
 
-    var birthGap = 1, vw, vh, base, inFlight, fadeDist, zone, fadeTxt, GAP, vpx = 0, vpy = 0, tbx = 0, tby = 0;
+    var birthGap = 1, tcx = 0, tcy = 0, vw, vh, base, inFlight, fadeDist, zone, fadeTxt, GAP, vpx = 0, vpy = 0, tbx = 0, tby = 0;
     var ttlEl = root.querySelector('[data-envol-heading]');
     var txtEl = root.querySelector('[data-envol-text]');
     var scrEl = root.querySelector('[data-envol-scroll]');
@@ -102,14 +104,15 @@
       var rem = parseFloat(getComputedStyle(D.documentElement).fontSize) || 16;
       var w = W.innerWidth;
       base = (w >= 992 ? 13 : w >= 480 ? 9 : 6.5) * rem;      // largeur d'une photo « à hauteur » (z = 0)
-      inFlight = Math.min(w >= 992 ? 5 : w >= 480 ? 4 : 3, all.length);   // peu de photos à la fois (Kevin, 02/12)
-      birthGap = LIFE * 0.72 / inFlight;                     // écart minimal entre deux départs (s)   // moins de photos à la fois (Kevin, 02/12)
+      inFlight = Math.min(w >= 992 ? 6 : w >= 480 ? 5 : 4, all.length);   // peu de photos à la fois (Kevin, 02/12)
+      birthGap = LIFE * 0.7 / inFlight;                     // écart minimal entre deux départs (s)   // moins de photos à la fois (Kevin, 02/12)
       GAP = 2.5 * rem;                                      // espace souhaité entre deux photos
       fadeDist = Math.min(vw, vh) * 0.16;
       fadeTxt = 4 * rem;
       if (ttlEl) {                                           // point de fuite = centre du titre (effet tunnel)
         var hb = ttlEl.getBoundingClientRect(), m = 0.75 * rem;
-        vpx = (hb.left + hb.right) / 2 - r.left - vw / 2; vpy = (hb.top + hb.bottom) / 2 - r.top - vh / 2;
+        tcx = (hb.left + hb.right) / 2 - r.left - vw / 2; tcy = (hb.top + hb.bottom) / 2 - r.top - vh / 2;
+        vpx = 0; vpy = 0;                                    // point de fuite : centre du héros (focale)
         tbx = hb.width / 2 + m; tby = hb.height / 2 + m;     // cadre autour du titre : les photos naissent au-delà
       }
       zones = [];                                            // zones à garder dégagées : paragraphe, « Faire défiler »
@@ -204,8 +207,14 @@
           /* naissance autour du titre (jamais derrière), à des distances variées, puis elles filent vers l'extérieur */
           var a = ((sec + 0.12 + Math.random() * 0.76) / SECT) * 2 * Math.PI - Math.PI, ca = Math.cos(a), sa = Math.sin(a);
           var f = 0.85 + Math.random() * 0.3, w = base * f, pw = w * G0 / 2, ph = pw * ar;
-          var tc = Math.min((tbx + pw) / Math.max(Math.abs(ca) * vw / 2, 1e-3), (tby + ph) / Math.max(Math.abs(sa) * vh / 2, 1e-3));
-          var rr = tc * (1.05 + Math.random() * 0.55), nx = ca * rr, ny = sa * rr;
+          /* sortie du cadre du titre le long de ce rayon (depuis le centre du héros) */
+          var dx = ca * vw / 2, dy = sa * vh / 2, ux = 1e9, uy = 1e9;
+          if (Math.abs(dx) > 1e-3) ux = ((dx > 0 ? tcx + tbx + pw : tcx - tbx - pw)) / dx;
+          if (Math.abs(dy) > 1e-3) uy = ((dy > 0 ? tcy + tby + ph : tcy - tby - ph)) / dy;
+          var tc = Math.max(0.05, Math.min(ux > 0 ? ux : 1e9, uy > 0 ? uy : 1e9));
+          var rr = Math.random() < 0.15 ? tc * (0.25 + Math.random() * 0.5)      // quelques-unes partent de derrière le titre
+                                        : tc * (1.04 + Math.random() * 0.5);      // la plupart juste autour
+          var nx = ca * rr, ny = sa * rr;
           var bx = Math.abs(vpx + nx * vw / 2) + pw, by = Math.abs(vpy + ny * vh / 2) + ph;
           if (bx > vw * 0.44 || by > vh * 0.44) {                // trop près du bord : on raccourcit
             rr = tc * 1.04; nx = ca * rr; ny = sa * rr;
