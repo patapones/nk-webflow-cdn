@@ -1,5 +1,5 @@
 /*!
- * Menu mobile et tablette « L'Art du Regard » (v1.0.2 du 25/11/2026 : point de 6 px gardé au centre de la croix, à l'essai ; v1.1.0 du 27/11/2026 : barre du bas visible pendant le défilement, cachée à l'arrêt ; v1.2.0 du 27/11/2026 : tab bar toujours visible, masquage coupé) · module NK Studio créa
+ * Menu mobile et tablette « L'Art du Regard » (v1.0.2 du 25/11/2026 : point de 6 px gardé au centre de la croix, à l'essai ; v1.1.0 du 27/11/2026 : barre du bas visible pendant le défilement, cachée à l'arrêt ; v1.2.0 du 27/11/2026 : tab bar toujours visible, masquage coupé ; v1.3.0 du 02/12/2026 : « À l'institut ou en visio » referme le volet avant d'ouvrir la fenêtre « Consultation offerte ») · module NK Studio créa
  * Remplace les deux embeds (styles v12, script v6) du composant « Menu mobile » de Webflow : Webflow reste propre.
  * Source lisible du CSS : menu-mobile.css (même dossier) ; détail du montage : ArtDuRegard/13-webflow/menu-montage.md.
  *
@@ -137,6 +137,22 @@
       show(go.getAttribute('data-mnav-go'));
       setTimeout(focusScreen, 50);
     });
+
+    /* v1.3.0 (02/12/2026) : « À l'institut ou en visio » = bouton natif (commandfor / show-modal) de la fenêtre « Consultation
+       offerte » (<dialog> du composant Webflow) : le volet se referme d'abord (le focus revient au bouton Menu, que la fenêtre
+       lui rendra à sa fermeture), puis la fenêtre apparaît après --consultation-delay (lu par le CSS de la fenêtre). */
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    mnav.addEventListener('click', function (e) {
+      var b = e.target.closest('[command="show-modal"][commandfor]');
+      if (!b) return;
+      var d = document.getElementById(b.getAttribute('commandfor'));
+      if (!d || typeof d.showModal !== 'function' || d.open) return;
+      e.preventDefault();
+      d.style.setProperty('--consultation-delay', (reduceMotion.matches ? 0 : 0.45) + 's');
+      d.addEventListener('close', function () { d.style.removeProperty('--consultation-delay'); }, { once: true });
+      close();
+      d.showModal();
+    }, true);
 
     /* Volet Itinéraire */
     var sheetOpener = null;

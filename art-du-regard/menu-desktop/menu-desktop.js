@@ -1,7 +1,8 @@
 /*!
  * Méga menu desktop « L'Art du Regard » (v1.0.0 du 25/11/2026, validé par Kevin ; v1.1.0 du 27/11/2026 : flèche des soins qui glisse ;
  *   v1.2.0 du 27/11/2026 : liens de droite écrits lettre par lettre à leur apparition, survol lettre par lettre retiré ;
- *   v1.2.1 : vrai pas entre les rangées de soins, 0,12 s, 0,15 s à l'ouverture ; v1.3.0 du 27/11/2026 : en-tête toujours visible, masquage au défilement coupé) · module NK Studio créa
+ *   v1.2.1 : vrai pas entre les rangées de soins, 0,12 s, 0,15 s à l'ouverture ; v1.3.0 du 27/11/2026 : en-tête toujours visible, masquage au défilement coupé ;
+ *   v1.4.0 du 02/12/2026 : « À l'institut ou en visio » replie le méga menu avant d'ouvrir la fenêtre « Consultation offerte ») · module NK Studio créa
  * Remplace les deux embeds (styles v15, script v9) du composant « Menu » de Webflow : Webflow reste propre.
  * Source lisible du CSS : menu-desktop.css (même dossier) ; détail du montage : ArtDuRegard/13-webflow/menu-montage.md.
  *
@@ -186,6 +187,24 @@
   document.addEventListener('click', function (e) {
     if (isOpen() && !header.contains(e.target)) setOpen(false);
   });
+
+  /* v1.4.0 (02/12/2026) : « À l'institut ou en visio » = bouton natif (commandfor / show-modal) qui ouvre la fenêtre
+     « Consultation offerte » (<dialog> du composant Webflow). Le méga menu se replie d'abord, la fenêtre apparaît ensuite
+     (--consultation-delay, lu par le CSS de la fenêtre) ; les deux fonds (même couleur, même flou, même courbe) se relaient
+     sans saut. Le focus est posé sur « Prestations » : la fenêtre le lui rendra à sa fermeture. */
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  mega.addEventListener('click', function (e) {
+    var b = e.target.closest('[command="show-modal"][commandfor]');
+    if (!b) return;
+    var d = document.getElementById(b.getAttribute('commandfor'));
+    if (!d || typeof d.showModal !== 'function' || d.open) return;
+    e.preventDefault();
+    d.style.setProperty('--consultation-delay', (reduceMotion.matches ? 0 : 0.55) + 's');
+    d.addEventListener('close', function () { d.style.removeProperty('--consultation-delay'); }, { once: true });
+    setOpen(false);
+    toggle.focus({ preventScroll: true });
+    d.showModal();
+  }, true);
 
   /* Triangle de sécurité : familles traversées en allant vers les soins ignorées ; arrêt 0,3 s = choix */
   var points = [], DELAY = 300, timer = null, hovered = null;
