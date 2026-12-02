@@ -1,5 +1,5 @@
 /*!
- * PrestationsTarifs v1.5.1 (03/12/2026) · section tarifs de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * PrestationsTarifs v1.6.0 (02/12/2026) · section tarifs de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (§31, §39).
  *
  * v1.2.0 (§39) : navigation entre les familles.
@@ -15,6 +15,13 @@
  * - CSS injecté (impossible dans le Style panel, états de <html> posés par le module MenuMobile) : le bouton descend
  *   avec la barre du menu quand elle se cache (is-bar-idle), il disparaît quand le menu est ouvert (mnav-open).
  * Mouvement réduit : défilement immédiat, sans transition.
+ * v1.6.0 (Kevin, 02/12) : accordéon de la FAQ (§47-48). Code du bouton filtre et du volet retiré (supprimés le 03/12, §43).
+ *   Ciblage : [data-faq-item] (une question), [data-faq-toggle] (vrai <button> dans un titre role=heading niveau 3),
+ *   [data-faq-panel] (réponse), [data-faq-turn] (trait vertical de l'icône). La 1re question est ouverte au chargement,
+ *   les autres fermées ; chaque question s'ouvre / se ferme seule. Fermé = classe is-closed sur le bouton, la réponse et le
+ *   trait (Style panel : réponse en grille 1fr → 0fr, trait tourné de 90° = « + », bas du bouton qui s'agrandit).
+ *   Ids, aria-controls, aria-expanded, role=region et inert (réponse fermée hors du parcours clavier) posés ici.
+ *   Sans JavaScript (ou dans le Designer) : toutes les réponses restent ouvertes, comme dans Figma.
  * v1.5.1 : pas de contour de focus sur le bloc famille (cible tabindex -1 non interactive, focus posé pour les lecteurs d'écran).
  * v1.5.0 (Kevin, 03/12) : en tablette / mobile, la barre des familles du desktop remplace le bouton filtre (masqué dans le
  *   Style panel) : barre collante sous l'en-tête, défilement horizontal au doigt ; la famille active est recentrée dans la
@@ -168,7 +175,6 @@
     css.id = 'nk-tarifs-css';
     css.textContent =
       '@media (max-width: 991px) {' +
-      'html.mnav-open .tarifs__filter { opacity: 0; visibility: hidden; }' +
       '.tarifs__nav-list { scrollbar-width: none; }' +
       '.tarifs__nav-list::-webkit-scrollbar { display: none; }' +
       '.tarifs__nav-list.has-after { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); }' +
@@ -176,7 +182,7 @@
       '.tarifs__nav-list.has-before.has-after { -webkit-mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); }' +
       '}' +
       '[data-tarifs-family]:focus { outline: none; }' +
-      '@media (prefers-reduced-motion: reduce) { .tarifs__filter, .tarifs__sheet-dot, .tarifs__nav-link, .tarifs__nav-dot { transition-duration: 0.01s !important; transition-delay: 0s !important; } }';
+      '@media (prefers-reduced-motion: reduce) { .tarifs__nav-link, .tarifs__nav-dot, .faq__answer, .faq__question, .faq__icon-bar { transition-duration: 0.01s !important; transition-delay: 0s !important; } }';
     D.head.appendChild(css);
   }
 
@@ -188,9 +194,6 @@
     injectCss();
 
     var navLinks = Array.prototype.slice.call(root.querySelectorAll('[data-tarifs-link]'));
-    var sheetLinks = Array.prototype.slice.call(root.querySelectorAll('[data-tarifs-sheet-link]'));
-    var toggle = root.querySelector('[data-tarifs-filter]');
-    var sheet = root.querySelector('[data-tarifs-sheet]');
     var current = null, lockUntil = 0;
     var navList = root.querySelector('.tarifs__nav-list');
 
@@ -213,7 +216,6 @@
       W.addEventListener('resize', edges);
       edges();
     }
-    var lastY = W.scrollY, goingUp = true; /* sens du défilement ; visible au chargement */
 
     function byId(slug) { return D.getElementById(slug); }
 
@@ -226,12 +228,6 @@
         var dot = a.querySelector('.tarifs__nav-dot');
         if (dot) dot.classList.toggle('is-active', on);
         if (on) { a.setAttribute('aria-current', 'true'); centerLink(a); } else a.removeAttribute('aria-current');
-      });
-      sheetLinks.forEach(function (a) {
-        var on = a.getAttribute('data-tarifs-sheet-link') === slug;
-        var dot = a.querySelector('.tarifs__sheet-dot');
-        if (dot) dot.classList.toggle('is-active', on);
-        if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
       });
     }
 
@@ -246,14 +242,6 @@
         if (r.top <= line && r.bottom > line) { found = fams[i].getAttribute('data-tarifs-family'); break; }
       }
       if (Date.now() >= lockUntil) setActive(found);
-      if (toggle) {
-        var first = fams[0].getBoundingClientRect(), last = fams[fams.length - 1].getBoundingClientRect();
-        var y = W.scrollY, dy = y - lastY;
-        if (Math.abs(dy) >= 8) { goingUp = dy < 0; lastY = y; }
-        var inZone = first.top < vh * 0.6 && last.bottom > vh * 0.4;
-        var show = (inZone && goingUp) || toggle.getAttribute('aria-expanded') === 'true' || D.activeElement === toggle;
-        toggle.classList.toggle('is-visible', show);
-      }
     }
 
     var ticking = false;
@@ -285,67 +273,43 @@
         goTo(a.getAttribute('data-tarifs-link'));
       });
     });
+  }
 
-    if (!toggle || !sheet) return;
-
-    var open = false;
-    function focusables() {
-      return Array.prototype.slice.call(sheet.querySelectorAll('a[href], button')).filter(function (el) { return el.offsetParent !== null; });
+  /* FAQ : accordéon (v1.6.0) */
+  function faq() {
+    var items = Array.prototype.slice.call(D.querySelectorAll('[data-faq-item]'));
+    if (!items.length) return;
+    if (!D.getElementById('nk-faq-css')) {
+      var css = D.createElement('style');
+      css.id = 'nk-faq-css';
+      css.textContent = '@media (prefers-reduced-motion: reduce) { .faq__answer, .faq__question, .faq__icon-bar { transition-duration: 0.01s !important; } }';
+      D.head.appendChild(css);
     }
-    function openSheet() {
-      if (open) return;
-      open = true;
-      sheet.classList.add('is-open');
-      toggle.setAttribute('aria-expanded', 'true');
-      D.documentElement.style.overflow = 'hidden';
-      var first = sheet.querySelector('[aria-current="true"]') || focusables()[0];
-      if (first) setTimeout(function () { first.focus({ preventScroll: true }); }, 50);
-    }
-    function closeSheet(silent) {
-      if (!open) return;
-      open = false;
-      sheet.classList.remove('is-open');
-      toggle.setAttribute('aria-expanded', 'false');
-      D.documentElement.style.overflow = '';
-      if (!silent) toggle.focus({ preventScroll: true });
-    }
-
-    toggle.addEventListener('click', function () { if (open) closeSheet(); else openSheet(); });
-    Array.prototype.forEach.call(sheet.querySelectorAll('[data-tarifs-sheet-close]'), function (el) {
-      el.addEventListener('click', function (e) { e.preventDefault(); closeSheet(); });
-    });
-    sheetLinks.forEach(function (a) {
-      a.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        closeSheet(true);
-        goTo(a.getAttribute('data-tarifs-sheet-link'));
-      });
-    });
-    D.addEventListener('keydown', function (e) {
-      if (!open) return;
-      if (e.key === 'Escape') { e.preventDefault(); closeSheet(); return; }
-      if (e.key === 'Tab') {
-        var list = focusables();
-        if (!list.length) return;
-        var firstEl = list[0], lastEl = list[list.length - 1];
-        if (e.shiftKey && D.activeElement === firstEl) { e.preventDefault(); lastEl.focus(); }
-        else if (!e.shiftKey && D.activeElement === lastEl) { e.preventDefault(); firstEl.focus(); }
-        else if (!sheet.contains(D.activeElement)) { e.preventDefault(); firstEl.focus(); }
+    items.forEach(function (item, i) {
+      var btn = item.querySelector('[data-faq-toggle]');
+      var panel = item.querySelector('[data-faq-panel]');
+      if (!btn || !panel) return;
+      var turn = item.querySelector('[data-faq-turn]');
+      btn.id = btn.id || 'faq-question-' + (i + 1);
+      panel.id = panel.id || 'faq-answer-' + (i + 1);
+      btn.setAttribute('aria-controls', panel.id);
+      panel.setAttribute('role', 'region');
+      panel.setAttribute('aria-labelledby', btn.id);
+      function set(open) {
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        [btn, panel, turn].forEach(function (el) { if (el) el.classList.toggle('is-closed', !open); });
+        if (open) panel.removeAttribute('inert'); else panel.setAttribute('inert', '');
       }
+      set(i === 0);
+      btn.addEventListener('click', function () { set(btn.getAttribute('aria-expanded') !== 'true'); });
     });
-    /* retour en desktop volet ouvert : on le referme sans bruit */
-    if (W.matchMedia) {
-      var mq = W.matchMedia('(min-width: 992px)');
-      var onMq = function () { if (mq.matches) closeSheet(true); };
-      if (mq.addEventListener) mq.addEventListener('change', onMq); else if (mq.addListener) mq.addListener(onMq);
-    }
   }
 
   function init() {
     var btns = D.querySelectorAll('[data-tarifs-more]');
     for (var i = 0; i < btns.length; i++) setup(btns[i], i);
     families();
+    faq();
   }
 
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', init);
