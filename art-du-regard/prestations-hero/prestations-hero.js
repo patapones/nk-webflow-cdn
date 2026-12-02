@@ -1,5 +1,5 @@
 /*!
- * PrestationsHero v2.1.0 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
+ * PrestationsHero v2.1.1 (02/12/2026) · héros de la page « Prestations et tarifs » (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/prestations-tarifs-montage.md (choix de Kevin du 02/12 : animation EN BOUCLE,
  * piste « envol » du 07/11, réf. vidéo Flying Media Scroll ; les photos s'effacent à l'approche des bords).
  *
@@ -12,7 +12,7 @@
  * d'atteindre le bord de l'écran ; elle repart alors du fond avec une autre photo de la réserve. Départs répartis
  * tout autour (angle d'or). Flux déjà plein à l'ouverture. Une seule vitesse, aucun arrêt ni redémarrage.
  * Arrêt quand le héros sort de l'écran ou que l'onglet est masqué (reprise au même point).
- * Textes : entrée unique à l'ouverture. Trait « Faire défiler » : même boucle que l'accueil (courbe symétrique, 3,2 s).
+ * Textes : entrée unique à l'ouverture. Trait « Faire défiler » : animé par son composant (IX3), plus par ce module depuis la v2.1.1.
  * Script hébergé « PrestationsHero », HEAD de la page (ni async ni defer) : masque les textes avant le premier affichage.
  * Aucune dépendance (requestAnimationFrame + Web Animations).
  *
@@ -390,14 +390,7 @@
       if (txt) txt.animate([{ opacity: 0, transform: 'translateY(.75rem)' }, { opacity: getComputedStyle(txt).opacity, transform: 'none' }],
         { duration: 1100, delay: 800, easing: EASE_OUT, fill: 'backwards' });
       if (scr) scr.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, delay: 1100, easing: 'ease-out', fill: 'backwards' });
-      /* trait « Faire défiler » : se remplit de haut en bas puis s'efface par le haut, en boucle (comme l'accueil) */
-      var thumb = root.querySelector('[data-hero-scroll="thumb"]');
-      if (thumb) thumb.animate([
-        { transform: 'translateY(-100%)', easing: 'cubic-bezier(.7,0,.6,.92)' },
-        { transform: 'translateY(0%)', offset: 0.4444, easing: 'cubic-bezier(.4,.08,.3,1)' },
-        { transform: 'translateY(100%)', offset: 0.8889 },
-        { transform: 'translateY(100%)' }
-      ], { duration: 3600, iterations: Infinity });
+      /* trait « Faire défiler » : animé par le composant « Faire défiler » (interaction IX3 du composant), plus ici (v2.1.1) */
     }
   }
 
