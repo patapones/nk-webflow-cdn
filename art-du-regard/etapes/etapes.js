@@ -1,5 +1,5 @@
 /*!
- * Étapes v1.7.0 · sommaire qui se déplie (L'Art du Regard, accueil) · module NK Studio créa
+ * Étapes v1.8.0 · sommaire qui se déplie (L'Art du Regard, accueil et fiches prestations) · module NK Studio créa
  * Fiche : 13-webflow/demo-etapes/FICHE-WEBFLOW-ETAPES.md · montage : 13-webflow/etapes-montage.md
  *
  * Ciblage par attributs data-steps-* uniquement (aucune classe). Le module :
@@ -23,6 +23,10 @@
  *    « tomber » vers le bas ; la résorption vers le bas reste pour le passage automatique (trait arrivé en bas).
  *  - v1.7.0 : réglages par palier : data-steps-<réglage>-tablet (≤ 991 px) et -mobile (≤ 479 px) l'emportent sur
  *    data-steps-<réglage> (ex. data-steps-closed-scale-tablet="0.72", data-steps-min-height-tablet="27.4375").
+ *  - v1.8.0 (fiches prestations, étapes tirées du CMS) : chaque paragraphe reçoit un id unique (et chaque titre son
+ *    aria-controls) quand l'id manque ou se répète (listes CMS : même balisage pour chaque étape) ;
+ *    data-steps-count-total sur la racine : le petit numéro affiche « 01 / 05 » (total = nombre d'étapes).
+ *    Les grands numéros étaient déjà calculés par le module (le « 01 » tapé dans Webflow n'est qu'un repère).
  *
  * Dépendances : GSAP + SplitText (réglages GSAP du site Webflow). Pas de ScrollTrigger, pas de Lenis.
  */
@@ -71,6 +75,7 @@
     var s = document.createElement('style'); s.id = 'nk-steps-css'; s.textContent = CSS; document.head.appendChild(s);
   }
 
+  var UID = 0;
   function steps(root, cond) {
     cond = cond || {};
     function q(sel, ctx) { return [].slice.call((ctx || root).querySelectorAll(sel)); }
@@ -134,6 +139,24 @@
     }
     var NUM = IT.map(function (it) { var e = it.querySelector('[data-steps-num]'); return e ? counter(e) : null; });
     var CNT = countEl ? counter(countEl) : null;
+
+    // v1.8.0 : total « / 05 » après le petit numéro (aria-hidden comme lui), si la racine porte data-steps-count-total
+    if (CNT && root.hasAttribute('data-steps-count-total')) {
+      var tot = document.createElement('span'); tot.className = 'nk-tot'; tot.setAttribute('aria-hidden', 'true');
+      tot.textContent = '\u00a0/\u00a0' + (n < 10 ? '0' : '') + n;
+      countEl.appendChild(tot);
+    }
+    // v1.8.0 : ids uniques des paragraphes (listes CMS) et aria-controls des titres
+    var seen = {};
+    BD.forEach(function (b, k) {
+      if (!b) return;
+      var id = b.id;
+      if (!id || seen[id] || document.querySelectorAll('[id="' + id + '"]').length > 1) {
+        id = 'steps-' + (++UID) + '-' + (k + 1); b.id = id;
+      }
+      seen[id] = 1;
+      if (TT[k]) TT[k].setAttribute('aria-controls', id);
+    });
 
     function roll(c, p, i, fwd, d, delay) {
       if (!c) return;
