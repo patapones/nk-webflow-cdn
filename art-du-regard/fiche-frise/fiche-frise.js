@@ -1,0 +1,17 @@
+/*!
+ * FicheFrise v1.0.0 (03/12/2026) · frise « Cicatrisation » des fiches prestations (L'Art du Regard) · module NK Studio créa
+ * Montage : ArtDuRegard/13-webflow/fiche-prestation-montage.md §20.
+ *
+ * Ciblage par attributs : [data-frise] (racine), [data-frise-rail] (trait gris), [data-frise-fill] (trait foncé),
+ * [data-frise-step] (étapes, liste CMS), [data-frise-dot] (cercle numéroté).
+ *
+ * Choix de Kevin (03/12) : animation AU DÉFILEMENT (scrub). Le trait foncé avance avec le défilement ; chaque étape
+ * atteinte (cercle sous le trait foncé) passe à l'état « atteint » : cercle plein, chiffre blanc, textes foncés.
+ * Les étapes à venir : cercle vide au contour gris, chiffre et textes atténués (comme le Figma).
+ * - Sens : horizontal ou vertical, détecté d'après la forme du trait (frise verticale du mobile).
+ * - Couleurs des étapes à venir : data-frise-line (contour et chiffre, décor, défaut #c7c7c7 du Figma) et
+ *   data-frise-gray (textes, défaut #6e6e6e : contraste 5:1 sur blanc, AA ; le #c7c7c7 du Figma donne 1,7:1).
+ * - Sans JavaScript ou avec « réduire les animations » : frise entière, toutes les étapes atteintes.
+ * Dépendances : GSAP + ScrollTrigger (réglages GSAP du site), Lenis synchronisé par SiteScroll.
+ */
+!function(){"use strict";var e=["[data-frise-ready] [data-frise-fill]{width:100%;transform-origin:0 0;will-change:transform}","[data-frise-ready] [data-frise-dot]{transition:background-color .45s ease,border-color .45s ease,color .45s ease}","[data-frise-ready] [data-frise-step]>:not([data-frise-dot]){transition:color .45s ease}","[data-frise-ready] [data-frise-step]:not(.is-reached) [data-frise-dot]{background-color:#fff;border-color:var(--frise-line);color:var(--frise-line)}","[data-frise-ready] [data-frise-step]:not(.is-reached)>:not([data-frise-dot]){color:var(--frise-gray)}"].join("\n");function t(t){if(!t.dataset.friseInit){var r=t.querySelector("[data-frise-rail]"),a=t.querySelector("[data-frise-fill]"),i=[].slice.call(t.querySelectorAll("[data-frise-step]"));if(r&&a&&!(i.length<2)&&(t.dataset.friseInit="1",!window.matchMedia("(prefers-reduced-motion: reduce)").matches)){!function(){if(!document.getElementById("nk-frise-css")){var t=document.createElement("style");t.id="nk-frise-css",t.textContent=e,document.head.appendChild(t)}}(),t.style.setProperty("--frise-line",t.getAttribute("data-frise-line")||"#c7c7c7"),t.style.setProperty("--frise-gray",t.getAttribute("data-frise-gray")||"#6e6e6e"),t.setAttribute("data-frise-ready","");var o=!1,s=[];n(),d(0),ScrollTrigger.create({trigger:t,start:function(){return o?"top 70%":"top 85%"},end:function(){return o?"bottom 55%":"bottom 45%"},scrub:.6,invalidateOnRefresh:!0,onRefresh:function(e){n(),d(e.progress)},onUpdate:function(e){d(e.progress)}})}}function n(){var e=r.getBoundingClientRect(),t=(o=e.height>e.width)?e.height:e.width;s=i.map(function(r){var a=(r.querySelector("[data-frise-dot]")||r).getBoundingClientRect(),i=o?a.top+a.height/2-e.top:a.left+a.width/2-e.left;return t?Math.max(0,Math.min(1,i/t)):0})}function d(e){gsap.set(a,o?{scaleY:e,scaleX:1}:{scaleX:e,scaleY:1}),i.forEach(function(t,r){t.classList.toggle("is-reached",e>=s[r]-.002)})}}function r(){window.gsap&&window.ScrollTrigger&&(gsap.registerPlugin(ScrollTrigger),[].forEach.call(document.querySelectorAll("[data-frise]"),t))}"loading"===document.readyState?document.addEventListener("DOMContentLoaded",r):r()}();
