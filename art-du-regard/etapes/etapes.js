@@ -1,5 +1,5 @@
 /*!
- * Étapes v1.8.0 · sommaire qui se déplie (L'Art du Regard, accueil et fiches prestations) · module NK Studio créa
+ * Étapes v1.8.1 · sommaire qui se déplie (L'Art du Regard, accueil et fiches prestations) · module NK Studio créa
  * Fiche : 13-webflow/demo-etapes/FICHE-WEBFLOW-ETAPES.md · montage : 13-webflow/etapes-montage.md
  *
  * Ciblage par attributs data-steps-* uniquement (aucune classe). Le module :
@@ -27,6 +27,8 @@
  *    aria-controls) quand l'id manque ou se répète (listes CMS : même balisage pour chaque étape) ;
  *    data-steps-count-total sur la racine : le petit numéro affiche « 01 / 05 » (total = nombre d'étapes).
  *    Les grands numéros étaient déjà calculés par le module (le « 01 » tapé dans Webflow n'est qu'un repère).
+ *  - v1.8.1 (vidéo de Kevin, 03/12) : une étape sans photo (champ CMS vide) garde la photo déjà affichée, immobile ;
+ *    avant, l'ancienne photo remontait de 6 % sans être recouverte et laissait une bande vide en bas.
  *
  * Dépendances : GSAP + SplitText (réglages GSAP du site Webflow). Pas de ScrollTrigger, pas de Lenis.
  */
@@ -109,6 +111,13 @@
     var TT = IT.map(function (it) { return it.querySelector('[data-steps-title]'); });
     var BD = IT.map(function (it) { return it.querySelector('[data-steps-body]'); });
     var S = q('[data-steps-photo]'), MI = q('[data-steps-mention-item]');
+    // v1.8.1 : photos remplies (une image CMS vide porte w-dyn-bind-empty ou n'a pas de src)
+    function hasPic(s) { var im = s && s.querySelector('img'); return !!(im && im.getAttribute('src') && !im.classList.contains('w-dyn-bind-empty')); }
+    var PH = IT.map(function (_, k) {
+      for (var j = Math.min(k, S.length - 1); j >= 0; j--) if (hasPic(S[j])) return j;
+      for (j = 0; j < S.length; j++) if (hasPic(S[j])) return j;
+      return Math.min(k, S.length - 1);
+    });
     var fill = root.querySelector('[data-steps-rail-fill]'), play = root.querySelector('[data-steps-play]');
     var countEl = root.querySelector('[data-steps-count]');
 
@@ -234,9 +243,13 @@
         else gsap.to(L, { autoAlpha: 0, duration: instant ? 0 : 0.3, ease: 'power1.in', overwrite: true });
       });
 
+      // v1.8.1 : photo à montrer = celle de l'étape, sinon la dernière photo remplie avant elle (ou la première remplie)
+      var pi = PH[i], pp = prev === undefined ? undefined : PH[prev];
+      if (pi === pp && !instant) { last = i; pi = -1; }
       S.forEach(function (s, k) {
+        if (pi === -1) return;
         var img = s.querySelector('img');
-        if (k === i) {
+        if (k === pi) {
           s.style.zIndex = 3;
           if (instant) { gsap.set(s, { clipPath: 'inset(0% 0% 0% 0%)' }); if (img) gsap.set(img, { scale: 1, yPercent: 0 }); }
           else {
@@ -244,8 +257,8 @@
             if (img) gsap.fromTo(img, { scale: 1.18, yPercent: 6 }, { scale: 1, yPercent: 0, duration: d, ease: E, overwrite: 'auto' });
           }
         } else {
-          s.style.zIndex = k === prev ? 2 : 1;
-          if (k === prev && !instant && img) to(img, { scale: 1.06, yPercent: -6 });
+          s.style.zIndex = k === pp ? 2 : 1;
+          if (k === pp && !instant && img) to(img, { scale: 1.06, yPercent: -6 });
         }
       });
       last = i;
