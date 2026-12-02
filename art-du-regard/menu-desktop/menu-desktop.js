@@ -2,7 +2,9 @@
  * Méga menu desktop « L'Art du Regard » (v1.0.0 du 25/11/2026, validé par Kevin ; v1.1.0 du 27/11/2026 : flèche des soins qui glisse ;
  *   v1.2.0 du 27/11/2026 : liens de droite écrits lettre par lettre à leur apparition, survol lettre par lettre retiré ;
  *   v1.2.1 : vrai pas entre les rangées de soins, 0,12 s, 0,15 s à l'ouverture ; v1.3.0 du 27/11/2026 : en-tête toujours visible, masquage au défilement coupé ;
- *   v1.4.0 du 02/12/2026 : « À l'institut ou en visio » replie le méga menu avant d'ouvrir la fenêtre « Consultation offerte ») · module NK Studio créa
+ *   v1.4.0 du 02/12/2026 : « À l'institut ou en visio » replie le méga menu avant d'ouvrir la fenêtre « Consultation offerte » ;
+ *   v1.5.0 du 02/12/2026 : le méga menu ne se referme plus quand la souris descend de « Prestations » vers lui (couloir de l'en-tête
+ *   sous le lien + partie encore repliée pendant l'ouverture comptées dans la zone)) · module NK Studio créa
  * Remplace les deux embeds (styles v15, script v9) du composant « Menu » de Webflow : Webflow reste propre.
  * Source lisible du CSS : menu-desktop.css (même dossier) ; détail du montage : ArtDuRegard/13-webflow/menu-montage.md.
  *
@@ -168,10 +170,27 @@
     clearTimeout(closeT);
     if (!isOpen()) { clearTimeout(openT); openT = setTimeout(function () { setOpen(true); }, 150); }
   }
+  /* v1.5.0 : zone de survol = le lien « Prestations », le couloir de l'en-tête juste en dessous (jusqu'au haut du méga menu)
+     et toute la boîte du méga menu, même la partie encore repliée pendant son ouverture (clip-path : elle ne capte pas la souris) ;
+     on ne ferme que lorsque la souris est vraiment sortie de cette zone */
+  function inZone() {
+    var p = points && points.length ? points[points.length - 1] : null;
+    if (!p) return false;
+    var mr = mega.getBoundingClientRect();
+    var tr = trigger ? trigger.getBoundingClientRect() : null;
+    var inMega = p.x >= mr.left && p.x <= mr.right && p.y >= mr.top && p.y <= mr.bottom;
+    var inBridge = tr && p.x >= tr.left - 12 && p.x <= tr.right + 12 && p.y >= tr.top && p.y <= mr.top + 2;
+    return inMega || inBridge;
+  }
+  function closeCheck() {
+    if (!isOpen()) return;
+    if (inZone()) { closeT = setTimeout(closeCheck, 150); return; }
+    setOpen(false);
+  }
   function zoneLeave(e) {
     if (!isMouse(e)) return;
     clearTimeout(openT);
-    if (isOpen()) { clearTimeout(closeT); closeT = setTimeout(function () { setOpen(false); }, 300); }
+    if (isOpen()) { clearTimeout(closeT); closeT = setTimeout(closeCheck, 300); }
   }
   if (trigger) { trigger.addEventListener('pointerenter', zoneEnter); trigger.addEventListener('pointerleave', zoneLeave); }
   mega.addEventListener('pointerenter', zoneEnter);
