@@ -1,0 +1,15 @@
+/*!
+ * FicheTarifsPlus v1.0.0 (03/12/2026) · bouton « Afficher plus » des tarifs des fiches prestations (L'Art du Regard) · module NK Studio créa
+ * Montage : ArtDuRegard/13-webflow/fiche-prestation-montage.md §31 ; règle de Kevin du 26/11 (architecture-cms.md).
+ *
+ * Ciblage par attributs : [data-fiche-tarifs-more] (vrai <button>, juste après la liste des tarifs),
+ * [data-tarifs-more-text] (texte du bouton). Classes reprises du bouton de la page Prestations : tarifs__more (display none),
+ * combo is-ready (affiché), tarifs__more-icon (chevron).
+ * - 6 lignes ou moins : bouton retiré, aucune ligne masquée.
+ * - Au-delà : lignes 7 et suivantes masquées (hidden), « Afficher plus » (+ « de tarifs » pour les lecteurs d'écran,
+ *   validé par Kevin le 26/11) ; ouvert : « Afficher moins », chevron retourné.
+ * - Hauteur animée en une seule courbe (0,6 s), fondu des lignes ajoutées ; à la fermeture la page suit pour garder le
+ *   bouton en place. Mouvement réduit : immédiat.
+ * Sans JavaScript (et dans le Designer) : toutes les lignes visibles, bouton caché. Aucune dépendance.
+ */
+!function(){"use strict";var e=window,t=document,i=e.matchMedia&&e.matchMedia("(prefers-reduced-motion: reduce)").matches;function n(e,i){e.textContent=i?"Afficher moins":"Afficher plus";var n=t.createElement("span");n.className="sr-only",n.textContent=" de tarifs",e.appendChild(n)}function a(t,a){if(!t.dataset.ready){t.dataset.ready="1";var r=t.previousElementSibling;if(r){var o=Array.prototype.slice.call(r.querySelectorAll(".w-dyn-item"));if(o.length<=6)t.remove();else{var d=o.slice(6),c=r.querySelector(".w-dyn-items")||r;c.id||(c.id="fiche-tarifs-liste-"+(a+1));var s=t.querySelector("[data-tarifs-more-text]")||t,f=t.querySelector(".tarifs__more-icon"),l=!1,u=!1;d.forEach(function(e){e.hidden=!0}),t.setAttribute("aria-controls",c.id),t.setAttribute("aria-expanded","false"),n(s,!1),t.classList.add("is-ready"),t.addEventListener("click",function(){if(!u){var e=r.offsetHeight;if(l){l=!1,d.forEach(function(e){e.hidden=!0});var a=r.offsetHeight;d.forEach(function(e){e.hidden=!1}),t.setAttribute("aria-expanded","false"),n(s,!1),f&&(f.style.transform=""),y(e,a,!0,function(){d.forEach(function(e){e.hidden=!0})})}else{l=!0,d.forEach(function(e){e.hidden=!1,!i&&e.animate&&e.animate([{opacity:0},{opacity:1}],{duration:600,easing:"ease-out"})});var o=r.offsetHeight;t.setAttribute("aria-expanded","true"),n(s,!0),f&&(f.style.transform="rotate(180deg)"),y(e,o,!1,function(){})}}})}}}function h(){r.style.height="",r.style.overflow="",u=!1}function y(n,a,o,d){if(i)return d(),void h();u=!0,r.style.overflow="hidden",r.style.height=n+"px";var c=null,s=t.getBoundingClientRect().top;e.requestAnimationFrame(function i(f){null===c&&(c=f);var l=Math.min(1,(f-c)/600);if(r.style.height=n+(a-n)*function(e){return e<.5?4*e*e*e:1-Math.pow(-2*e+2,3)/2}(l)+"px",o){var u=t.getBoundingClientRect().top;u!==s&&e.scrollBy(0,u-s),s=t.getBoundingClientRect().top}l<1?e.requestAnimationFrame(i):(d(),h())})}}function r(){Array.prototype.forEach.call(t.querySelectorAll("[data-fiche-tarifs-more]"),a)}"loading"===t.readyState?t.addEventListener("DOMContentLoaded",r):r()}();
