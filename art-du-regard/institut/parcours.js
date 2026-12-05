@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.7.0 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.8.0 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,10 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.8.0 (Kevin, 06/12) : desktop / tablette, retour à l'index de la 1.5 (numéro en cours qui grossit, l'ancien qui rapetisse),
+ *   colonne recentrée sur le milieu de la photo à chaque chapitre ; un geste de molette / trackpad / clavier = un chapitre
+ *   (gestes avalés pendant le passage, fin d'inertie ignorée, élan coupé à l'entrée) ; filet du repère dessiné à l'arrivée ;
+ *   photo sans micro-saut en fin de passage (couche de rendu permanente, plus de clearProps). Mobile inchangé.
  * v1.7.0 : apparition dès l'entrée de la section à l'écran (et au rechargement) ; mobile, index étalé sur toute la hauteur de la
  *   photo à chaque chapitre (premier numéro en haut, dernier en bas, filets = place restante) (Kevin).
  * v1.6.2 : mobile, Précédent / Suivant retirés (Kevin), chiffres de l'index à leur taille (plus de réduction),
@@ -198,8 +202,51 @@
       }
       return g;
     }
+    /* ---------- desktop / tablette (Kevin, 06/12) : retour à l'index de la 1.5 — le numéro en cours grossit, l'ancien
+       rapetisse, passés au-dessus, à venir dessous, filets autour du grand numéro ; toute la colonne est recentrée sur le
+       milieu de la photo à chaque chapitre (elle ne « descend » plus au 01 pour finir en haut au 05). ---------- */
+    function layoutGrow(i, animate) {
+      var k = metrics(), y = 0, pos = [], lb = null, la = null;
+      var both = i > 0 && i < N - 1, L = both ? k.lineShort : k.lineLong;
+      for (var j = 0; j < N; j++) {
+        if (j < i) { pos[j] = { c: y + k.small / 2, s: k.scale }; y += (j === i - 1) ? k.small + k.gapS : k.pitch; }
+        if (j === i) {
+          if (i > 0) { lb = y; y += L + k.gapB; }
+          pos[j] = { c: y + k.bigH / 2, s: 1 }; y += k.bigH + k.gapB;
+          if (i < N - 1) { la = y; y += L + k.gapS; }
+        }
+        if (j > i) { pos[j] = { c: y + k.small / 2, s: k.scale }; y += (j < N - 1) ? k.pitch : k.small; }
+      }
+      // centre de la colonne = milieu de la photo du chapitre (l'index n'a pas de hauteur : son haut = origine des numéros)
+      var mid = 0, med = parts[i].media || parts[0].media;
+      if (med) { var mr = med.getBoundingClientRect(), ir = idx.getBoundingClientRect(); mid = (mr.top + mr.height / 2) - ir.top; }
+      var off = mid - y / 2, anim = animate && !reduce && shownI > -1;
+      gsap.set(idx, { scale: 1 });
+      if (bigEl) gsap.set(bigEl, { autoAlpha: 0 });
+      if (idxTl) idxTl.progress(1);
+      function place(j, d) { return { autoAlpha: 1, y: off + pos[j].c - k.big / 2, scale: pos[j].s, color: j === i ? C_ON : C_OFF, duration: d, ease: EASE }; }
+      function lineTo(at) { return { y: off + (at === null ? 0 : at), height: L, autoAlpha: at === null ? 0 : 1 }; }
+      nums.forEach(function (n, j) { n.classList.toggle('is-current', j === i); });
+      shownI = i;
+      if (!anim) {
+        nums.forEach(function (n, j) { gsap.set(n, place(j, 0)); });
+        if (lineB) gsap.set(lineB, Object.assign(lineTo(lb), { scaleY: 1 }));
+        if (lineA) gsap.set(lineA, Object.assign(lineTo(la), { scaleY: 1 }));
+        gsap.set(idx, { autoAlpha: 1 }); return;
+      }
+      // les filets ne traversent jamais les chiffres : ils se rétractent vers le grand numéro, les chiffres glissent
+      // (et changent de taille), puis les filets se redessinent depuis le nouveau grand numéro
+      var tl = idxTl = gsap.timeline({ onComplete: function () { idxTl = null; } });
+      if (lineB) tl.to(lineB, { scaleY: 0, transformOrigin: '50% 100%', duration: 0.3, ease: 'power2.in' }, 0);
+      if (lineA) tl.to(lineA, { scaleY: 0, transformOrigin: '50% 0%', duration: 0.3, ease: 'power2.in' }, 0);
+      nums.forEach(function (n, j) { tl.to(n, place(j, 0.85), 0.25); });
+      if (lineB) tl.set(lineB, lineTo(lb), 0.31).to(lineB, { scaleY: 1, transformOrigin: '50% 100%', duration: 0.6, ease: 'power3.out' }, 0.95);
+      if (lineA) tl.set(lineA, lineTo(la), 0.31).to(lineA, { scaleY: 1, transformOrigin: '50% 0%', duration: 0.6, ease: 'power3.out' }, 0.95);
+    }
     function layout(i, animate, dir) {
       if (!idx) return;
+      if (!MOBILE.matches) { layoutGrow(i, animate); return; }
+      if (bigEl) gsap.set(bigEl, { autoAlpha: 1 });
       var g = geo(i), k = g.k, anim = animate && !reduce && shownI > -1, old = shownI; dir = dir || 1;
       if (idxTl) idxTl.progress(1);
       function smallY(c) { return c - k.big / 2; }
@@ -248,12 +295,18 @@
     function startTimer() {
       if (timer) timer.kill(); timer = null;
       var r = rail(cur);
-      if (st) return;
+      if (st) { drawRail(cur); return; } // 1.8.0 : défilement par chapitre → le filet se dessine à l'arrivée
       if (reduce || !started) { if (r) gsap.set(r, { backgroundSize: '0% 100%' }); return; }
       // minuteur = filet du repère « Chapitre 0X » : rail gris qui se remplit de noir (Kevin, 05/12) ; filets de l'index entiers
       timer = gsap.timeline({ paused: isPaused(), onComplete: function () { go(cur + 1, 1, true); } });
       if (r) timer.fromTo(r, { backgroundSize: '0% 100%' }, { backgroundSize: '100% 100%', duration: DUR, ease: 'none' });
       else timer.to({}, { duration: DUR });
+    }
+    function drawRail(i) {
+      parts.forEach(function (pt, j) { var rr = rail(j); if (rr && j !== i) { gsap.killTweensOf(rr); gsap.set(rr, { backgroundSize: '0% 100%' }); } });
+      var r0 = rail(i); if (!r0) return;
+      if (reduce) { gsap.set(r0, { backgroundSize: '100% 100%' }); return; }
+      gsap.fromTo(r0, { backgroundSize: '0% 100%' }, { backgroundSize: '100% 100%', duration: 0.9, ease: 'power2.inOut', overwrite: true });
     }
     function syncTimer() { if (timer) { if (isPaused()) timer.pause(); else timer.resume(); } }
 
@@ -274,8 +327,8 @@
       var from = dir > 0 ? 'inset(100% 0% 0% 0%)' : 'inset(0% 0% 100% 0%)';
       var tl = busy = gsap.timeline({ defaults: { overwrite: 'auto' }, onComplete: function () {
         gsap.set(a.el, { autoAlpha: 0, zIndex: 1 });
-        gsap.set(a.lines.concat(a.tlines), { yPercent: 0 }); gsap.set([a.media, a.img].filter(Boolean), { clearProps: 'all' }); if (a.text) gsap.set(a.text, { clearProps: 'opacity,visibility' }); gsap.set(a.rolls, { yPercent: 0 }); gsap.set(b.fixed, { autoAlpha: 1 });
-        gsap.set([b.media, b.img].filter(Boolean), { clearProps: 'clipPath,transform,scale' });
+        gsap.set(a.lines.concat(a.tlines), { yPercent: 0 }); if (a.img) gsap.set(a.img, { scale: 1, force3D: true }); if (a.media) gsap.set(a.media, { clipPath: 'inset(0% 0% 0% 0%)' }); if (a.text) gsap.set(a.text, { clearProps: 'opacity,visibility' }); gsap.set(a.rolls, { yPercent: 0 }); gsap.set(b.fixed, { autoAlpha: 1 });
+        // 1.8.0 : plus de clearProps sur la photo (le retour au rendu 2D la recalait au pixel : micro-saut à droite, Kevin 06/12)
         busy = null; startTimer();
       } });
       gsap.set(a.el, { zIndex: 1 }); gsap.set(b.el, { autoAlpha: 1, zIndex: 2 });
@@ -288,8 +341,8 @@
       tl.to(a.rolls, { yPercent: -100 * dir, duration: 0.6, ease: 'power2.inOut', stagger: 0.06 }, 0.2);
       // photo
       if (b.media) tl.fromTo(b.media, { clipPath: from }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.15, ease: EASE }, 0.1);
-      if (b.img) tl.fromTo(b.img, { scale: 1.06 }, { scale: 1, duration: 1.6, ease: 'power2.out' }, 0.1);
-      if (a.img) tl.to(a.img, { scale: 1.03, duration: 1.15, ease: EASE }, 0.1);
+      if (b.img) tl.fromTo(b.img, { scale: 1.06, force3D: true }, { scale: 1, force3D: true, duration: 1.6, ease: 'power2.out' }, 0.1);
+      if (a.img) tl.to(a.img, { scale: 1.03, force3D: true, duration: 1.15, ease: EASE }, 0.1);
       // entrée
       tl.to(b.lines, { yPercent: 0, duration: 0.85, ease: 'power3.out', stagger: 0.08 }, 0.5);
       if (b.tlines.length) tl.to(b.tlines, { yPercent: 0, duration: 0.8, ease: 'power3.out', stagger: 0.045 }, 0.7);
@@ -298,6 +351,8 @@
     }
 
     /* ---------- premier passage à l'écran : dévoilement du chapitre 1, puis minuteur ---------- */
+    // 1.8.0 : chaque photo garde sa couche de rendu (transform 3D permanent) : aucun changement de mode en fin de passage
+    parts.forEach(function (pt) { if (pt.img) { pt.img.style.willChange = 'transform'; gsap.set(pt.img, { scale: 1, force3D: true }); } });
     var p0 = parts[0];
     if (!reduce) { gsap.set(p0.lines.concat(p0.tlines), { yPercent: 135 }); gsap.set(p0.rolls, { yPercent: 100 }); if (p0.text && !p0.tlines.length) gsap.set(p0.text, { autoAlpha: 0 }); if (p0.media) gsap.set(p0.media, { clipPath: 'inset(100% 0% 0% 0%)' }); }
     gsap.set(idx, { autoAlpha: 0 });
@@ -306,17 +361,19 @@
       if (reduce) { startTimer(); return; }
       var tl = gsap.timeline({ onComplete: startTimer });
       if (p0.media) tl.to(p0.media, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.2, ease: EASE }, 0);
-      if (p0.img) tl.fromTo(p0.img, { scale: 1.06 }, { scale: 1, duration: 1.6, ease: 'power2.out' }, 0);
+      if (p0.img) tl.fromTo(p0.img, { scale: 1.06, force3D: true }, { scale: 1, force3D: true, duration: 1.6, ease: 'power2.out' }, 0);
       tl.to(p0.lines, { yPercent: 0, duration: 0.85, ease: 'power3.out', stagger: 0.08 }, 0.35);
       if (p0.tlines.length) tl.to(p0.tlines, { yPercent: 0, duration: 0.8, ease: 'power3.out', stagger: 0.045 }, 0.55);
       else if (p0.text) tl.to(p0.text, { autoAlpha: 1, duration: 0.85 }, 0.5);
       tl.to(p0.rolls, { yPercent: 0, duration: 0.7, ease: 'power3.out', stagger: 0.06 }, 0.45);
-      tl.eventCallback('onComplete', function () { gsap.set([p0.media, p0.img].filter(Boolean), { clearProps: 'clipPath,transform,scale' }); startTimer(); });
+      tl.eventCallback('onComplete', startTimer);
     }
     /* ---------- défilement : section épinglée, chaque chapitre = une portion du défilement (Kevin, 05/12) ----------
        Le défilement déclenche le passage (animation jouée en entier) ; le filet du repère « Chapitre 0X » montre l'avancée
        dans le chapitre ; après le chapitre 05, la section se libère et la page continue. Sans ScrollTrigger : minuteur. */
     var ST = window.ScrollTrigger, st = null, TABLET = matchMedia('(max-width: 991px)');
+    var FINE = matchMedia('(pointer: fine)');
+    function snapOk(self) { return !reduce && FINE.matches && !MOBILE.matches && Math.abs(self.getVelocity()) > 50; }
     function headH() { return MOBILE.matches ? 0 : (TABLET.matches ? 4 : 5.5) * rem(); }
     function seg() { return Math.max(innerHeight * 0.85, 400); }
     if (ST) {
@@ -325,13 +382,13 @@
         trigger: root, pin: true, pinSpacing: true, anticipatePin: 1, invalidateOnRefresh: true,
         start: function () { return 'top top+=' + headH(); },
         end: function () { return '+=' + seg() * N; },
-        onEnter: firstReveal, onEnterBack: firstReveal,
+        // 1.8.0 : en entrant avec de l'élan (molette / trackpad), on cale sur le 01 (ou le 05 en remontant) : l'élan ne traverse plus les chapitres
+        onEnter: function (self) { firstReveal(); if (snapOk(self)) stepTo(0); }, onEnterBack: function (self) { firstReveal(); if (snapOk(self)) stepTo(N - 1, true); },
         onToggle: function (self) { immersive(self.isActive); },
         onUpdate: function (self) {
           if (!started) return;
           var f = self.progress * N, n = Math.min(N - 1, Math.floor(f));
           if (n !== cur) go(n, n > cur ? 1 : -1);
-          var r = rail(cur); if (r) gsap.set(r, { backgroundSize: Math.max(0, Math.min(1, f - cur)) * 100 + '% 100%' });
         }
       });
       paused.view = true; // pas de minuteur : c'est le défilement qui fait avancer
@@ -356,12 +413,52 @@
       });
     }
     MOBILE.addEventListener && MOBILE.addEventListener('change', function () { immersive(st && st.isActive); });
-    function goScroll(n) { // Précédent / Suivant, glisser : défile jusqu'au chapitre (le défilement déclenche le passage)
+    function goScroll(n, fromEnd) { // Précédent / Suivant, glisser : défile jusqu'au chapitre (le défilement déclenche le passage)
       if (!st) { go((n + N) % N); return; }
       n = Math.max(0, Math.min(N, n));
-      var y = n >= N ? st.end + 2 : st.start + (n + 0.02) * seg(); // après le 05 : section suivante
+      var y = n >= N ? st.end + 2 : (fromEnd ? st.end - 4 : st.start + (n + 0.02) * seg()); // après le 05 : section suivante
       if (window.NK && NK.lenis) NK.lenis.scrollTo(y, { duration: 1.1 }); else scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' });
     }
+
+    /* ---------- 1.8.0 (Kevin, 06/12 : « à la souris, les chapitres passent trop vite, on peut en sauter un ») ----------
+       Dans la section, un geste de molette / trackpad (ou une touche) = un chapitre. Pendant le passage, les gestes sont
+       avalés (jamais rendus au navigateur) ; la fin d'inertie du trackpad et une molette qui tourne encore sont ignorées
+       jusqu'à une pause (220 ms) ou un nouvel élan. Avant le 01 : la page remonte ; après le 05 : section suivante. */
+    var stepLock = false, lastWheel = 0, lastAbs = 0, acc = 0;
+    function stepTo(n, fromEnd) {
+      stepLock = true; acc = 0; goScroll(n, fromEnd);
+      var t0 = performance.now();
+      (function wait() { if (busy || performance.now() - t0 < 1150) setTimeout(wait, 60); else stepLock = false; })();
+    }
+    function stepDir(dir) {
+      if (dir > 0 && cur >= N - 1) { stepTo(N); return; }
+      stepTo(cur + dir);
+    }
+    function inSection() { return !!(st && st.isActive && started && !reduce); }
+    addEventListener('wheel', function (e) {
+      if (!inSection() || e.ctrlKey) return;
+      var dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      if (Math.abs(dy) < Math.abs(e.deltaX)) return;
+      var now = performance.now(), abs = Math.abs(dy), tail = now - lastWheel < 220 && abs <= lastAbs * 1.15;
+      lastWheel = now; lastAbs = abs;
+      var dir = dy > 0 ? 1 : -1;
+      if (!stepLock && dir < 0 && cur <= 0) return; // avant le 01 : la page remonte normalement
+      e.preventDefault(); e.stopImmediatePropagation(); // Lenis ne reçoit pas le geste
+      if (stepLock || tail) return;
+      acc += dy; if (Math.abs(acc) < 12) return;
+      stepDir(dir);
+    }, { capture: true, passive: false });
+    addEventListener('keydown', function (e) {
+      if (!inSection() || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      var t = e.target, k = e.key;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (k === ' ' && t && t.closest && t.closest('button, a')) return;
+      var dir = (k === 'ArrowDown' || k === 'PageDown' || (k === ' ' && !e.shiftKey)) ? 1 : (k === 'ArrowUp' || k === 'PageUp' || (k === ' ' && e.shiftKey)) ? -1 : 0;
+      if (!dir) return;
+      if (!stepLock && dir < 0 && cur <= 0) return;
+      e.preventDefault();
+      if (!stepLock) stepDir(dir);
+    }, true);
 
     /* ---------- pauses (minuteur de secours seulement) : survol du texte, focus clavier ---------- */
     root.addEventListener('pointerover', function (e) {
@@ -374,8 +471,8 @@
     root.addEventListener('focusout', function () { paused.focus = false; syncTimer(); });
 
     /* ---------- Précédent / Suivant, glisser au doigt ---------- */
-    if (btnPrev) btnPrev.addEventListener('click', function () { if (st && cur === 0) return; goScroll(cur - 1); });
-    if (btnNext) btnNext.addEventListener('click', function () { if (st && cur === N - 1) { goScroll(N); return; } goScroll(cur + 1); });
+    if (btnPrev) btnPrev.addEventListener('click', function () { if (st && cur === 0) return; if (st) { if (!stepLock) stepTo(cur - 1); } else goScroll(cur - 1); });
+    if (btnNext) btnNext.addEventListener('click', function () { if (st) { if (!stepLock) stepDir(1); } else goScroll(cur + 1); });
     var sx = null, sy = 0;
     root.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse') return; sx = e.clientX; sy = e.clientY; }, { passive: true });
     root.addEventListener('pointerup', function (e) {
@@ -392,7 +489,7 @@
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }, 150); });
 
-    window.InstitutParcours = { version: '1.7.0', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.8.0', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
