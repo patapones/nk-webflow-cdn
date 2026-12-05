@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.6.1 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.6.2 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,8 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.6.2 : mobile, Précédent / Suivant retirés (Kevin), chiffres de l'index à leur taille (plus de réduction),
+ *   écarts resserrés et filets ajustés à la photo.
  * v1.6.1 : mobile, écrans bas : bande et photo raccourcies juste ce qu'il faut (choix de Kevin), texte inchangé.
  * v1.6.0 : index « compteur » (grand numéro fixe, seul le chiffre roule ; filets fixes ; petits numéros qui glissent
  *   dans leur zone sans toucher les filets), validé par Kevin.
@@ -109,7 +111,7 @@
     function fit() {
       root.style.setProperty('--parcours-lift', '0px');
       parts.forEach(function (pt) { if (pt.text) pt.text.style.top = ''; });
-      if (!MOBILE.matches || !btnPrev) return;
+      if (!MOBILE.matches) return;
       var gap = 1.25 * rem();
       function pass() { // texte toujours sous son titre (titres sur 1 ou 2 lignes), puis hauteur nécessaire
         var top = root.getBoundingClientRect().top, need = 0;
@@ -125,7 +127,8 @@
       }
       // écrans bas : la bande et la photo raccourcissent juste ce qu'il faut pour que le chapitre le plus long
       // ne touche pas Précédent / Suivant (choix de Kevin : « photo un peu plus courte ») ; texte à sa taille
-      var lim = btnPrev.getBoundingClientRect().top - root.getBoundingClientRect().top - 1 * rem();
+      var rt = root.getBoundingClientRect(), navOn = btnPrev && btnPrev.offsetParent !== null; // boutons masqués en mobile (Kevin)
+      var lim = (navOn ? btnPrev.getBoundingClientRect().top - rt.top : rt.height) - 1.25 * rem();
       var lift = Math.max(0, Math.ceil(pass() - lim));
       if (lift) { root.style.setProperty('--parcours-lift', lift + 'px'); pass(); }
     }
@@ -154,7 +157,7 @@
        au-dessous, petits numéros qui glissent d'un cran dans leur zone sans jamais toucher un filet ---------- */
     var bigEl = null, bigMask = null, bigDigit = null, shownI = -1, idxTl = null;
     if (idx && nums.length) {
-      bigEl = document.createElement('span'); bigEl.className = nums[0].className; bigEl.setAttribute('aria-hidden', 'true');
+      bigEl = document.createElement('span'); bigEl.className = nums[0].className; bigEl.setAttribute('aria-hidden', 'true'); bigEl.style.whiteSpace = 'nowrap'; // jamais « 0 » / « 3 » sur deux lignes
       bigEl.appendChild(document.createTextNode('0'));
       bigMask = document.createElement('span');
       bigMask.style.cssText = 'display:inline-block;position:relative;overflow:hidden;vertical-align:bottom;padding-top:.12em;margin-top:-.12em;padding-bottom:.12em;margin-bottom:-.12em';
@@ -163,10 +166,14 @@
     }
     function digit(i) { return String((nums[i] && nums[i].textContent.replace(/\D/g, '').slice(-1)) || (i + 1)); }
     function geo(i) {
-      var k = metrics(), s = 1, L = MOBILE.matches ? k.lineShort : k.lineLong;
-      var reach = k.bigH / 2 + k.gapB + L + k.gapS + k.small + (N - 2) * k.pitch, base = 0;
-      if (MOBILE.matches && parts[i].media) { var h = parts[i].media.getBoundingClientRect().height; base = h / 2; s = Math.min(1, (h / 2) / reach); }
-      var bh = k.bigH * s, gb = k.gapB * s, gs = k.gapS * s, sm = k.small * s, pi = k.pitch * s; L = L * s;
+      var k = metrics(), s = 1, m = MOBILE.matches, L = m ? k.lineShort : k.lineLong, base = 0;
+      var gb = k.gapB, gs = k.gapS, sm = k.small, pi = k.pitch, bh = k.bigH;
+      if (m && parts[i].media) {
+        // mobile : chiffres jamais réduits (Kevin) ; écarts resserrés, filets ajustés à la moitié de la photo (16 à 50 px)
+        var r = rem() / 16, h = parts[i].media.getBoundingClientRect().height; base = h / 2;
+        gb = 8 * r; gs = 8 * r; pi = 18 * r;
+        L = Math.max(16 * r, Math.min(50 * r, h / 2 - (bh / 2 + gb + gs + sm + (N - 2) * pi)));
+      }
       var g = { s: s, k: k, base: base, L: L, big: base, nums: [] };
       g.lb = base - bh / 2 - gb - L; g.la = base + bh / 2 + gb;
       for (var j = 0; j < N; j++) {
@@ -191,7 +198,7 @@
         if (lineA) gsap.set(lineA, { y: g.la, height: g.L, scaleY: 1, autoAlpha: i < N - 1 ? 1 : 0 });
         gsap.set(idx, { autoAlpha: 1 }); shownI = i; return;
       }
-      var tl = idxTl = gsap.timeline({ onComplete: function () { idxTl = null; } }), nudge = k.gapS * g.s * 0.6;
+      var tl = idxTl = gsap.timeline({ onComplete: function () { idxTl = null; } }), nudge = (MOBILE.matches ? 5 : k.gapS * 0.6);
       // grand numéro : seul le chiffre roule
       if (bigDigit) {
         var nd = document.createElement('span'); nd.style.cssText = 'display:inline-block;position:absolute;left:0;top:.12em'; nd.textContent = digit(i);
@@ -366,7 +373,7 @@
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }, 150); });
 
-    window.InstitutParcours = { version: '1.6.1', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.6.2', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
