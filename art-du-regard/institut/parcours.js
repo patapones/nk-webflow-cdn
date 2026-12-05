@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.4.3 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.5.0 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,8 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.5.0 : mobile plein écran immersif (option 2 de Kevin) : écran 100svh épinglé tout en haut, menu du haut et barre du bas
+ *   effacés pendant la section, mise en page de la maquette (plus de remontée forcée) ; texte toujours sous son titre.
  * v1.4.3 : mobile, texte toujours sous son titre, index réduit à la hauteur de la photo (petits téléphones).
  * v1.4.2 : mobile, le bloc remonte (--parcours-lift) si le chapitre le plus long touche Précédent / Suivant.
  * v1.4.1 : lignes qui sortent / entrent à 135 % (plus de restes du titre précédent dans les masques agrandis).
@@ -116,9 +118,7 @@
         });
         return need;
       }
-      var lim = btnPrev.getBoundingClientRect().top - root.getBoundingClientRect().top - 0.75 * rem();
-      var lift = Math.max(0, Math.ceil(pass() - lim));
-      if (lift) { root.style.setProperty('--parcours-lift', lift + 'px'); pass(); }
+      pass(); // option 2 de Kevin (plein écran immersif) : plus de remontée forcée du bloc
     }
     fit();
 
@@ -254,7 +254,7 @@
        Le défilement déclenche le passage (animation jouée en entier) ; le filet du repère « Chapitre 0X » montre l'avancée
        dans le chapitre ; après le chapitre 05, la section se libère et la page continue. Sans ScrollTrigger : minuteur. */
     var ST = window.ScrollTrigger, st = null, TABLET = matchMedia('(max-width: 991px)');
-    function headH() { return (TABLET.matches ? 4 : 5.5) * rem(); }
+    function headH() { return MOBILE.matches ? 0 : (TABLET.matches ? 4 : 5.5) * rem(); }
     function seg() { return Math.max(innerHeight * 0.85, 400); }
     if (ST) {
       if (gsap.registerPlugin) gsap.registerPlugin(ST);
@@ -263,6 +263,7 @@
         start: function () { return 'top top+=' + headH(); },
         end: function () { return '+=' + seg() * N; },
         onEnter: firstReveal, onEnterBack: firstReveal,
+        onToggle: function (self) { immersive(self.isActive); },
         onUpdate: function (self) {
           if (!started) return;
           var f = self.progress * N, n = Math.min(N - 1, Math.floor(f));
@@ -277,6 +278,14 @@
       }, { threshold: [0, 0.5, 1] }).observe(root);
     } else { paused.view = false; firstReveal(); }
     document.addEventListener('visibilitychange', function () { paused.tab = document.hidden; syncTimer(); });
+    // mobile : pendant la section, le menu du haut et la barre du bas s'effacent (plein écran immersif, option 2 de Kevin)
+    var bars = [].slice.call(document.querySelectorAll('header.header, .mbar'));
+    function immersive(on) {
+      if (!bars || !bars.length) return;
+      if (!MOBILE.matches) on = false;
+      gsap.to(bars, { autoAlpha: on ? 0 : 1, duration: reduce ? 0 : 0.35, ease: 'power2.out', overwrite: 'auto' });
+    }
+    MOBILE.addEventListener && MOBILE.addEventListener('change', function () { immersive(st && st.isActive); });
     function goScroll(n) { // Précédent / Suivant, glisser : défile jusqu'au chapitre (le défilement déclenche le passage)
       if (!st) { go((n + N) % N); return; }
       n = Math.max(0, Math.min(N, n));
@@ -313,7 +322,7 @@
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }, 150); });
 
-    window.InstitutParcours = { version: '1.4.3', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.5.0', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
