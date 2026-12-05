@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.2.1 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.3.0 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,9 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.3.0 (retours de Kevin) : repère = seul le chiffre après le 0 roule ; masques des lignes agrandis (g, p, y, É jamais coupés) ;
+ *   filets de l'index qui se rétractent puis se redessinent (ne traversent plus les chiffres) ; texte révélé ligne par ligne
+ *   derrière son cache (plus de fondu) ; lignes re-découpées au redimensionnement.
  * v1.2.1 : « Chapitre » plus doublé pendant le passage.
  * v1.2.0 : repère « Chapitre 0X —— nom » toujours visible ; seuls le numéro et le nom changent, en roulement (Kevin).
  * v1.1.0 : minuteur = filet du repère « Chapitre 0X » en bas à gauche (rail gris rempli de noir), demande de Kevin.
@@ -45,19 +48,30 @@
 
     function q(c, s) { return c.querySelector(s); }
     function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+    // masques agrandis : jambages (g, p, y) et accents (É) jamais coupés (leçon SplitText 04/12)
+    function padMasks(sp) {
+      var ms = (sp && sp.masks && sp.masks.length) ? sp.masks : (sp ? sp.lines.map(function (l) { return l.parentNode; }) : []);
+      ms.forEach(function (m) { if (!m || !m.style) return; m.style.paddingTop = '.14em'; m.style.paddingBottom = '.18em'; m.style.marginTop = '-.14em'; m.style.marginBottom = '-.18em'; });
+    }
+    function splitPart(pt) {
+      (pt.splits || []).forEach(function (sp) { try { sp.revert(); } catch (e) {} });
+      pt.splits = []; pt.lines = pt.head ? [pt.head] : []; pt.tlines = [];
+      if (!window.SplitText || reduce) return;
+      try {
+        if (pt.head) { var sh = new window.SplitText(pt.head, { type: 'lines', mask: 'lines', linesClass: 'parcours__line' }); padMasks(sh); pt.splits.push(sh); pt.lines = sh.lines; }
+        pt.paras.forEach(function (para) { var sp = new window.SplitText(para, { type: 'lines', mask: 'lines', linesClass: 'parcours__line' }); padMasks(sp); pt.splits.push(sp); pt.tlines = pt.tlines.concat(sp.lines); });
+      } catch (e) {}
+    }
     var parts = chapters.map(function (c) {
       var head = q(c, '.parcours__title') || q(c, '.parcours__quote');
-      var split = null;
       // retour à la ligne saisi dans Webflow (« \n ») → vrai saut de ligne, sinon SplitText le perd
       if (head && head.textContent.indexOf('\n') > -1 && !head.querySelector('br')) {
         var t = head.textContent.split('\n'); head.textContent = '';
         t.forEach(function (s, k) { if (k) head.appendChild(document.createElement('br')); head.appendChild(document.createTextNode(s)); });
       }
-      if (head && window.SplitText && !reduce) {
-        try { split = new window.SplitText(head, { type: 'lines', mask: 'lines', linesClass: 'parcours__line' }); } catch (e) { split = null; }
-      }
-      return { el: c, head: head, lines: split ? split.lines : (head ? [head] : []), text: q(c, '.parcours__text'),
+      var pt = { el: c, head: head, text: q(c, '.parcours__text'), paras: [].slice.call(c.querySelectorAll('.parcours__para')),
         media: q(c, '.parcours__media'), img: q(c, '.parcours__media img'), marker: q(c, '.parcours__marker') };
+      splitPart(pt); return pt;
     });
 
     /* ---------- repère « Chapitre 0X —— nom » : « Chapitre » et filet fixes, numéro et nom en roulement (Kevin, 05/12) ---------- */
@@ -70,7 +84,7 @@
       pt.rolls = []; pt.fixed = [];
       if (!pt.marker) return;
       [].slice.call(pt.marker.querySelectorAll('.parcours__marker-text')).forEach(function (t) {
-        var txt = t.textContent, mm = txt.match(/^(\D*?)(\d+)\s*$/), r;
+        var txt = t.textContent, mm = txt.match(/^(\D*?0*)(\d+)\s*$/), r;
         t.textContent = '';
         if (mm) { if (mm[1]) { var f = document.createElement('span'); f.textContent = mm[1]; f.style.whiteSpace = 'pre'; t.appendChild(f); pt.fixed.push(f); } r = roll(mm[2]); }
         else r = roll(txt);
@@ -97,6 +111,7 @@
     }
     var C_ON = parts[0].head ? getComputedStyle(parts[0].head).color : '#323232';
     var C_OFF = nums[1] ? getComputedStyle(nums[1]).color : '#6e6e6e';
+    var idxTl = null;
     function layout(i, animate) {
       if (!idx) return;
       var k = metrics(), y = 0, pos = [], lb = null, la = null;
@@ -110,14 +125,25 @@
         }
         if (j > i) { pos[j] = { c: y + k.small / 2, s: k.scale }; y += (j < N - 1) ? k.pitch : k.small; }
       }
-      var off = -y / 2, d = animate && !reduce ? 0.9 : 0;
-      nums.forEach(function (n, j) {
-        gsap.to(n, { y: off + pos[j].c - k.big / 2, scale: pos[j].s, color: j === i ? C_ON : C_OFF, duration: d, ease: EASE, overwrite: 'auto' });
-        n.classList.toggle('is-current', j === i);
-      });
-      if (lineB) gsap.to(lineB, { y: off + (lb === null ? 0 : lb), height: L, autoAlpha: lb === null ? 0 : 1, duration: d, ease: EASE, overwrite: 'auto' });
-      if (lineA) gsap.to(lineA, { y: off + (la === null ? 0 : la), height: L, autoAlpha: la === null ? 0 : 1, duration: d, ease: EASE, overwrite: 'auto' });
-      gsap.to(idx, { autoAlpha: 1, duration: d ? 0.4 : 0 });
+      var off = -y / 2, anim = animate && !reduce;
+      if (idxTl) idxTl.progress(1);
+      function place(n, j, d) { return { y: off + pos[j].c - k.big / 2, scale: pos[j].s, color: j === i ? C_ON : C_OFF, duration: d, ease: EASE }; }
+      function lineTo(l, at) { return { y: off + (at === null ? 0 : at), height: L, autoAlpha: at === null ? 0 : 1 }; }
+      nums.forEach(function (n, j) { n.classList.toggle('is-current', j === i); });
+      if (!anim) {
+        nums.forEach(function (n, j) { gsap.set(n, place(n, j, 0)); });
+        if (lineB) gsap.set(lineB, Object.assign(lineTo(lineB, lb), { scaleY: 1 }));
+        if (lineA) gsap.set(lineA, Object.assign(lineTo(lineA, la), { scaleY: 1 }));
+        gsap.set(idx, { autoAlpha: 1 }); return;
+      }
+      // les filets ne traversent jamais les chiffres (Kevin, 05/12) : ils se rétractent vers le grand numéro,
+      // les chiffres glissent, puis ils se redessinent depuis le nouveau grand numéro
+      var tl = idxTl = gsap.timeline({ onComplete: function () { idxTl = null; } });
+      if (lineB) tl.to(lineB, { scaleY: 0, transformOrigin: '50% 100%', duration: 0.3, ease: 'power2.in' }, 0);
+      if (lineA) tl.to(lineA, { scaleY: 0, transformOrigin: '50% 0%', duration: 0.3, ease: 'power2.in' }, 0);
+      nums.forEach(function (n, j) { tl.to(n, place(n, j, 0.85), 0.25); });
+      if (lineB) tl.set(lineB, lineTo(lineB, lb), 0.31).to(lineB, { scaleY: 1, transformOrigin: '50% 100%', duration: 0.6, ease: 'power3.out' }, 0.95);
+      if (lineA) tl.set(lineA, lineTo(lineA, la), 0.31).to(lineA, { scaleY: 1, transformOrigin: '50% 0%', duration: 0.6, ease: 'power3.out' }, 0.95);
     }
 
     /* ---------- minuteur (trait sous le numéro en cours qui se dessine) ---------- */
@@ -152,16 +178,17 @@
       var from = dir > 0 ? 'inset(100% 0% 0% 0%)' : 'inset(0% 0% 100% 0%)';
       var tl = busy = gsap.timeline({ defaults: { overwrite: 'auto' }, onComplete: function () {
         gsap.set(a.el, { autoAlpha: 0, zIndex: 1 });
-        gsap.set([a.lines, a.text, a.media, a.img].filter(Boolean), { clearProps: 'all' }); gsap.set(a.rolls, { yPercent: 0 }); gsap.set(b.fixed, { autoAlpha: 1 });
+        gsap.set(a.lines.concat(a.tlines), { yPercent: 0 }); gsap.set([a.text, a.media, a.img].filter(Boolean), { clearProps: 'all' }); gsap.set(a.rolls, { yPercent: 0 }); gsap.set(b.fixed, { autoAlpha: 1 });
         gsap.set([b.media, b.img].filter(Boolean), { clearProps: 'clipPath,transform,scale' });
         busy = null; startTimer();
       } });
       gsap.set(a.el, { zIndex: 1 }); gsap.set(b.el, { autoAlpha: 1, zIndex: 2 });
       // le texte du chapitre suivant reste caché jusqu'à son entrée ; la photo le recouvre par le masque
-      gsap.set(b.lines, { yPercent: 100 * dir }); if (b.text) gsap.set(b.text, { autoAlpha: 0 }); gsap.set(b.rolls, { yPercent: 100 * dir }); gsap.set(b.fixed, { autoAlpha: 0 });
+      gsap.set(b.lines.concat(b.tlines), { yPercent: 100 * dir }); if (b.text && !b.tlines.length) gsap.set(b.text, { autoAlpha: 0 }); gsap.set(b.rolls, { yPercent: 100 * dir }); gsap.set(b.fixed, { autoAlpha: 0 });
       // sortie
       tl.to(a.lines, { yPercent: -100 * dir, duration: 0.55, ease: 'power2.in', stagger: 0.05 }, 0);
-      if (a.text) tl.to(a.text, { autoAlpha: 0, y: -0.5 * rem() * dir, duration: 0.45, ease: 'power2.in' }, 0.05);
+      if (a.tlines.length) tl.to(a.tlines, { yPercent: -100 * dir, duration: 0.45, ease: 'power2.in', stagger: 0.025 }, 0.05);
+      else if (a.text) tl.to(a.text, { autoAlpha: 0, duration: 0.45 }, 0.05);
       tl.to(a.rolls, { yPercent: -100 * dir, duration: 0.6, ease: 'power2.inOut', stagger: 0.06 }, 0.2);
       // photo
       if (b.media) tl.fromTo(b.media, { clipPath: from }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.15, ease: EASE }, 0.1);
@@ -169,13 +196,14 @@
       if (a.img) tl.to(a.img, { scale: 1.03, duration: 1.15, ease: EASE }, 0.1);
       // entrée
       tl.to(b.lines, { yPercent: 0, duration: 0.85, ease: 'power3.out', stagger: 0.08 }, 0.5);
-      if (b.text) tl.fromTo(b.text, { autoAlpha: 0, y: rem() * dir }, { autoAlpha: 1, y: 0, duration: 0.85, ease: 'power3.out' }, 0.65);
+      if (b.tlines.length) tl.to(b.tlines, { yPercent: 0, duration: 0.8, ease: 'power3.out', stagger: 0.045 }, 0.7);
+      else if (b.text) tl.to(b.text, { autoAlpha: 1, duration: 0.85 }, 0.65);
       tl.to(b.rolls, { yPercent: 0, duration: 0.7, ease: 'power3.out', stagger: 0.06 }, 0.45);
     }
 
     /* ---------- premier passage à l'écran : dévoilement du chapitre 1, puis minuteur ---------- */
     var p0 = parts[0];
-    if (!reduce) { gsap.set(p0.lines, { yPercent: 100 }); gsap.set(p0.rolls, { yPercent: 100 }); if (p0.text) gsap.set(p0.text, { autoAlpha: 0 }); if (p0.media) gsap.set(p0.media, { clipPath: 'inset(100% 0% 0% 0%)' }); }
+    if (!reduce) { gsap.set(p0.lines.concat(p0.tlines), { yPercent: 100 }); gsap.set(p0.rolls, { yPercent: 100 }); if (p0.text && !p0.tlines.length) gsap.set(p0.text, { autoAlpha: 0 }); if (p0.media) gsap.set(p0.media, { clipPath: 'inset(100% 0% 0% 0%)' }); }
     gsap.set(idx, { autoAlpha: 0 });
     function firstReveal() {
       if (started) return; started = true; layout(0, false);
@@ -184,7 +212,8 @@
       if (p0.media) tl.to(p0.media, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.2, ease: EASE }, 0);
       if (p0.img) tl.fromTo(p0.img, { scale: 1.06 }, { scale: 1, duration: 1.6, ease: 'power2.out' }, 0);
       tl.to(p0.lines, { yPercent: 0, duration: 0.85, ease: 'power3.out', stagger: 0.08 }, 0.35);
-      if (p0.text) tl.fromTo(p0.text, { y: rem() }, { autoAlpha: 1, y: 0, duration: 0.85, ease: 'power3.out' }, 0.5);
+      if (p0.tlines.length) tl.to(p0.tlines, { yPercent: 0, duration: 0.8, ease: 'power3.out', stagger: 0.045 }, 0.55);
+      else if (p0.text) tl.to(p0.text, { autoAlpha: 1, duration: 0.85 }, 0.5);
       tl.to(p0.rolls, { yPercent: 0, duration: 0.7, ease: 'power3.out', stagger: 0.06 }, 0.45);
       tl.eventCallback('onComplete', function () { gsap.set([p0.media, p0.img].filter(Boolean), { clearProps: 'clipPath,transform,scale' }); startTimer(); });
     }
@@ -222,9 +251,13 @@
     root.style.touchAction = 'pan-y';
 
     /* ---------- recalage de l'index au changement de taille ---------- */
-    var rz; addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { if (started) layout(cur, false); }, 150); });
+    var rz, lastW = innerWidth; addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () {
+      if (busy) busy.progress(1);
+      if (innerWidth !== lastW) { lastW = innerWidth; parts.forEach(function (pt, i) { splitPart(pt); if (i !== cur) gsap.set(pt.lines.concat(pt.tlines), { yPercent: 0 }); }); }
+      if (started) layout(cur, false);
+    }, 150); });
 
-    window.InstitutParcours = { version: '1.2.1', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.3.0', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
