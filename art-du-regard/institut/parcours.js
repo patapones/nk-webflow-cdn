@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.5.1 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.5.2 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,7 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.5.2 : mobile, barres poussées hors de l'écran (haut vers le haut, bas vers le bas) au lieu d'un fondu.
  * v1.5.1 : mobile, index calé en haut de la photo pour tous les chapitres (maquette).
  * v1.5.0 : mobile plein écran immersif (option 2 de Kevin) : écran 100svh épinglé tout en haut, menu du haut et barre du bas
  *   effacés pendant la section, mise en page de la maquette (plus de remontée forcée) ; texte toujours sous son titre.
@@ -284,7 +285,11 @@
     function immersive(on) {
       if (!bars || !bars.length) return;
       if (!MOBILE.matches) on = false;
-      gsap.to(bars, { autoAlpha: on ? 0 : 1, duration: reduce ? 0 : 0.35, ease: 'power2.out', overwrite: 'auto' });
+      // barre du haut poussée vers le haut, barre du bas poussée vers le bas (Kevin, 05/12)
+      bars.forEach(function (b) {
+        var up = b.matches('header.header');
+        gsap.to(b, { yPercent: on ? (up ? -101 : 101) : 0, duration: reduce ? 0 : 0.55, ease: on ? 'power3.in' : 'power3.out', overwrite: 'auto' });
+      });
     }
     MOBILE.addEventListener && MOBILE.addEventListener('change', function () { immersive(st && st.isActive); });
     function goScroll(n) { // Précédent / Suivant, glisser : défile jusqu'au chapitre (le défilement déclenche le passage)
@@ -323,7 +328,7 @@
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }, 150); });
 
-    window.InstitutParcours = { version: '1.5.1', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.5.2', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
