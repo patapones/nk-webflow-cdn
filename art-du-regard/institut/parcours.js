@@ -384,6 +384,10 @@
     gsap.set(idx, { autoAlpha: 0 });
     function firstReveal() {
       if (started) return; started = true; layout(0, false);
+      // 1.8.5 : page arrivée directement au milieu de la section (rechargement, lien, saut) : on se cale sur le chapitre du
+      // défilement au lieu de rester au 01 (sinon le geste suivant ramenait en arrière)
+      var n0 = st && st.isActive ? Math.min(N - 1, Math.floor(st.progress * N)) : 0;
+      if (n0 > 0) { if (reduce) { go(n0, 1); return; } if (p0.media) gsap.set(p0.media, { clipPath: 'inset(0% 0% 0% 0%)' }); go(n0, 1); return; }
       if (reduce) { startTimer(); return; }
       var tl = gsap.timeline({ onComplete: startTimer });
       if (p0.media) tl.to(p0.media, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.2, ease: EASE }, 0);
