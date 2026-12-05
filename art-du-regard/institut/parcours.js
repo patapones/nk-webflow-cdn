@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.0.2 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.1.0 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -7,11 +7,12 @@
  *  - photo : la nouvelle se dévoile par-dessus l'ancienne (de bas en haut, de haut en bas en arrière) et se pose (1.06 → 1) ;
  *  - titre / citation : lignes en masque (l'ancien monte et sort, le nouveau arrive par en dessous) ;
  *  - texte : fondu montant ; repère « Chapitre 0X » : fondu ; index : le grand numéro glisse, les traits suivent.
- * Passage automatique comme les Étapes (Kevin) : minuteur (filets toujours entiers),
+ * Passage automatique comme les Étapes (Kevin) : minuteur = filet du repère « Chapitre 0X » (rail gris qui se remplit de noir ; filets de l'index entiers),
  * pause au survol du texte, au focus clavier, quand la section est à moins de moitié à l'écran ou l'onglet caché.
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.1.0 : minuteur = filet du repère « Chapitre 0X » en bas à gauche (rail gris rempli de noir), demande de Kevin.
  * v1.0.2 : filets de l'index toujours entiers (plus de trait-minuteur qui se vide et se redessine), demande de Kevin.
  * v1.0.1 : retour à la ligne des titres conservé (converti en <br> avant SplitText).
  *
@@ -102,12 +103,15 @@
     /* ---------- minuteur (trait sous le numéro en cours qui se dessine) ---------- */
     var timer = null, paused = { hover: false, focus: false, view: true, tab: false };
     function isPaused() { return paused.hover || paused.focus || paused.view || paused.tab; }
+    function rail(i) { return parts[i] && parts[i].marker ? parts[i].marker.querySelector('.parcours__marker-line') : null; }
     function startTimer() {
       if (timer) timer.kill(); timer = null;
-      if (reduce || !started) return;
-      // les filets de l'index restent toujours entiers (Kevin, 05/12) : minuteur sans trait qui se dessine
-      timer = gsap.delayedCall(DUR, function () { go(cur + 1, 1, true); });
-      if (isPaused()) timer.pause();
+      var r = rail(cur);
+      if (reduce || !started) { if (r) gsap.set(r, { backgroundSize: '0% 100%' }); return; }
+      // minuteur = filet du repère « Chapitre 0X » : rail gris qui se remplit de noir (Kevin, 05/12) ; filets de l'index entiers
+      timer = gsap.timeline({ paused: isPaused(), onComplete: function () { go(cur + 1, 1, true); } });
+      if (r) timer.fromTo(r, { backgroundSize: '0% 100%' }, { backgroundSize: '100% 100%', duration: DUR, ease: 'none' });
+      else timer.to({}, { duration: DUR });
     }
     function syncTimer() { if (timer) { if (isPaused()) timer.pause(); else timer.resume(); } }
 
@@ -200,7 +204,7 @@
     /* ---------- recalage de l'index au changement de taille ---------- */
     var rz; addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { if (started) layout(cur, false); }, 150); });
 
-    window.InstitutParcours = { version: '1.0.2', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.1.0', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
