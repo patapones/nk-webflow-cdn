@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.4.0 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.4.1 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,7 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.4.1 : lignes qui sortent / entrent à 135 % (plus de restes du titre précédent dans les masques agrandis).
  * v1.4.0 : chapitres pilotés par le défilement (section épinglée, une portion de 85 % d'écran par chapitre),
  *   filet du repère = avancée dans le chapitre ; après le 05, la page continue (Kevin). Précédent / Suivant défilent.
  * v1.3.0 (retours de Kevin) : repère = seul le chiffre après le 0 roule ; masques des lignes agrandis (g, p, y, É jamais coupés) ;
@@ -187,10 +188,10 @@
       } });
       gsap.set(a.el, { zIndex: 1 }); gsap.set(b.el, { autoAlpha: 1, zIndex: 2 });
       // le texte du chapitre suivant reste caché jusqu'à son entrée ; la photo le recouvre par le masque
-      gsap.set(b.lines.concat(b.tlines), { yPercent: 100 * dir }); if (b.text && !b.tlines.length) gsap.set(b.text, { autoAlpha: 0 }); gsap.set(b.rolls, { yPercent: 100 * dir }); gsap.set(b.fixed, { autoAlpha: 0 });
+      gsap.set(b.lines.concat(b.tlines), { yPercent: 135 * dir }); if (b.text && !b.tlines.length) gsap.set(b.text, { autoAlpha: 0 }); gsap.set(b.rolls, { yPercent: 100 * dir }); gsap.set(b.fixed, { autoAlpha: 0 });
       // sortie
-      tl.to(a.lines, { yPercent: -100 * dir, duration: 0.55, ease: 'power2.in', stagger: 0.05 }, 0);
-      if (a.tlines.length) tl.to(a.tlines, { yPercent: -100 * dir, duration: 0.45, ease: 'power2.in', stagger: 0.025 }, 0.05);
+      tl.to(a.lines, { yPercent: -135 * dir, duration: 0.55, ease: 'power2.in', stagger: 0.05 }, 0);
+      if (a.tlines.length) tl.to(a.tlines, { yPercent: -135 * dir, duration: 0.45, ease: 'power2.in', stagger: 0.025 }, 0.05);
       else if (a.text) tl.to(a.text, { autoAlpha: 0, duration: 0.45 }, 0.05);
       tl.to(a.rolls, { yPercent: -100 * dir, duration: 0.6, ease: 'power2.inOut', stagger: 0.06 }, 0.2);
       // photo
@@ -206,7 +207,7 @@
 
     /* ---------- premier passage à l'écran : dévoilement du chapitre 1, puis minuteur ---------- */
     var p0 = parts[0];
-    if (!reduce) { gsap.set(p0.lines.concat(p0.tlines), { yPercent: 100 }); gsap.set(p0.rolls, { yPercent: 100 }); if (p0.text && !p0.tlines.length) gsap.set(p0.text, { autoAlpha: 0 }); if (p0.media) gsap.set(p0.media, { clipPath: 'inset(100% 0% 0% 0%)' }); }
+    if (!reduce) { gsap.set(p0.lines.concat(p0.tlines), { yPercent: 135 }); gsap.set(p0.rolls, { yPercent: 100 }); if (p0.text && !p0.tlines.length) gsap.set(p0.text, { autoAlpha: 0 }); if (p0.media) gsap.set(p0.media, { clipPath: 'inset(100% 0% 0% 0%)' }); }
     gsap.set(idx, { autoAlpha: 0 });
     function firstReveal() {
       if (started) return; started = true; layout(0, false);
@@ -283,7 +284,7 @@
       if (started) layout(cur, false);
     }, 150); });
 
-    window.InstitutParcours = { version: '1.4.0', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.4.1', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
