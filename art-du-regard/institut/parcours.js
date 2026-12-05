@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.3.0 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.4.0 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,8 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.4.0 : chapitres pilotés par le défilement (section épinglée, une portion de 85 % d'écran par chapitre),
+ *   filet du repère = avancée dans le chapitre ; après le 05, la page continue (Kevin). Précédent / Suivant défilent.
  * v1.3.0 (retours de Kevin) : repère = seul le chiffre après le 0 roule ; masques des lignes agrandis (g, p, y, É jamais coupés) ;
  *   filets de l'index qui se rétractent puis se redessinent (ne traversent plus les chiffres) ; texte révélé ligne par ligne
  *   derrière son cache (plus de fondu) ; lignes re-découpées au redimensionnement.
@@ -153,6 +155,7 @@
     function startTimer() {
       if (timer) timer.kill(); timer = null;
       var r = rail(cur);
+      if (st) return;
       if (reduce || !started) { if (r) gsap.set(r, { backgroundSize: '0% 100%' }); return; }
       // minuteur = filet du repère « Chapitre 0X » : rail gris qui se remplit de noir (Kevin, 05/12) ; filets de l'index entiers
       timer = gsap.timeline({ paused: isPaused(), onComplete: function () { go(cur + 1, 1, true); } });
@@ -217,20 +220,43 @@
       tl.to(p0.rolls, { yPercent: 0, duration: 0.7, ease: 'power3.out', stagger: 0.06 }, 0.45);
       tl.eventCallback('onComplete', function () { gsap.set([p0.media, p0.img].filter(Boolean), { clearProps: 'clipPath,transform,scale' }); startTimer(); });
     }
-    if ('IntersectionObserver' in window) {
+    /* ---------- défilement : section épinglée, chaque chapitre = une portion du défilement (Kevin, 05/12) ----------
+       Le défilement déclenche le passage (animation jouée en entier) ; le filet du repère « Chapitre 0X » montre l'avancée
+       dans le chapitre ; après le chapitre 05, la section se libère et la page continue. Sans ScrollTrigger : minuteur. */
+    var ST = window.ScrollTrigger, st = null, TABLET = matchMedia('(max-width: 991px)');
+    function headH() { return (TABLET.matches ? 4 : 5.5) * rem(); }
+    function seg() { return Math.max(innerHeight * 0.85, 400); }
+    if (ST) {
+      if (gsap.registerPlugin) gsap.registerPlugin(ST);
+      st = ST.create({
+        trigger: root, pin: true, pinSpacing: true, anticipatePin: 1, invalidateOnRefresh: true,
+        start: function () { return 'top top+=' + headH(); },
+        end: function () { return '+=' + seg() * N; },
+        onEnter: firstReveal, onEnterBack: firstReveal,
+        onUpdate: function (self) {
+          if (!started) return;
+          var f = self.progress * N, n = Math.min(N - 1, Math.floor(f));
+          if (n !== cur) go(n, n > cur ? 1 : -1);
+          var r = rail(cur); if (r) gsap.set(r, { backgroundSize: Math.max(0, Math.min(1, f - cur)) * 100 + '% 100%' });
+        }
+      });
+      paused.view = true; // pas de minuteur : c'est le défilement qui fait avancer
+    } else if ('IntersectionObserver' in window) {
       new IntersectionObserver(function (es) {
-        es.forEach(function (e) {
-          paused.view = e.intersectionRatio < 0.5;
-          if (!paused.view) firstReveal();
-          syncTimer();
-        });
+        es.forEach(function (e) { paused.view = e.intersectionRatio < 0.5; if (!paused.view) firstReveal(); syncTimer(); });
       }, { threshold: [0, 0.5, 1] }).observe(root);
     } else { paused.view = false; firstReveal(); }
     document.addEventListener('visibilitychange', function () { paused.tab = document.hidden; syncTimer(); });
+    function goScroll(n) { // Précédent / Suivant, glisser : défile jusqu'au chapitre (le défilement déclenche le passage)
+      if (!st) { go((n + N) % N); return; }
+      n = Math.max(0, Math.min(N, n));
+      var y = n >= N ? st.end + 2 : st.start + (n + 0.02) * seg(); // après le 05 : section suivante
+      if (window.NK && NK.lenis) NK.lenis.scrollTo(y, { duration: 1.1 }); else scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' });
+    }
 
-    /* ---------- pauses : survol du texte, focus clavier ---------- */
+    /* ---------- pauses (minuteur de secours seulement) : survol du texte, focus clavier ---------- */
     root.addEventListener('pointerover', function (e) {
-      if (e.pointerType !== 'mouse') return;
+      if (st || e.pointerType !== 'mouse') return;
       var on = !!(e.target.closest && e.target.closest('.parcours__title, .parcours__quote, .parcours__text'));
       if (on !== paused.hover) { paused.hover = on; syncTimer(); }
     });
@@ -239,13 +265,13 @@
     root.addEventListener('focusout', function () { paused.focus = false; syncTimer(); });
 
     /* ---------- Précédent / Suivant, glisser au doigt ---------- */
-    if (btnPrev) btnPrev.addEventListener('click', function () { go(cur - 1, -1); });
-    if (btnNext) btnNext.addEventListener('click', function () { go(cur + 1, 1); });
+    if (btnPrev) btnPrev.addEventListener('click', function () { if (st && cur === 0) return; goScroll(cur - 1); });
+    if (btnNext) btnNext.addEventListener('click', function () { if (st && cur === N - 1) { goScroll(N); return; } goScroll(cur + 1); });
     var sx = null, sy = 0;
     root.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse') return; sx = e.clientX; sy = e.clientY; }, { passive: true });
     root.addEventListener('pointerup', function (e) {
       if (sx === null) return; var dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
-      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) go(cur + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) goScroll(cur + (dx < 0 ? 1 : -1));
     }, { passive: true });
     root.addEventListener('pointercancel', function () { sx = null; });
     root.style.touchAction = 'pan-y';
@@ -257,7 +283,7 @@
       if (started) layout(cur, false);
     }, 150); });
 
-    window.InstitutParcours = { version: '1.3.0', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.4.0', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
