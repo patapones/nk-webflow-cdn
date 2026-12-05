@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.4.2 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.4.3 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,7 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.4.3 : mobile, texte toujours sous son titre, index réduit à la hauteur de la photo (petits téléphones).
  * v1.4.2 : mobile, le bloc remonte (--parcours-lift) si le chapitre le plus long touche Précédent / Suivant.
  * v1.4.1 : lignes qui sortent / entrent à 135 % (plus de restes du titre précédent dans les masques agrandis).
  * v1.4.0 : chapitres pilotés par le défilement (section épinglée, une portion de 85 % d'écran par chapitre),
@@ -100,11 +101,24 @@
        (bande, photo, repère, titre, texte), la photo raccourcit ; réglé par --parcours-lift (styles du palier Mobile) ---------- */
     function fit() {
       root.style.setProperty('--parcours-lift', '0px');
+      parts.forEach(function (pt) { if (pt.text) pt.text.style.top = ''; });
       if (!MOBILE.matches || !btnPrev) return;
-      var top = root.getBoundingClientRect().top, lim = btnPrev.getBoundingClientRect().top - top - 0.75 * rem(), need = 0;
-      parts.forEach(function (pt) { var t = pt.text || pt.head; if (t) need = Math.max(need, t.getBoundingClientRect().bottom - top); });
-      var lift = Math.max(0, Math.ceil(need - lim));
-      root.style.setProperty('--parcours-lift', lift + 'px');
+      var gap = 1.25 * rem();
+      function pass() { // texte toujours sous son titre (titres sur 1 ou 2 lignes), puis hauteur nécessaire
+        var top = root.getBoundingClientRect().top, need = 0;
+        parts.forEach(function (pt) {
+          if (pt.text && pt.head) {
+            pt.text.style.top = '';
+            var hb = pt.head.getBoundingClientRect().bottom - top, tt = pt.text.getBoundingClientRect().top - top;
+            if (tt < hb + gap) pt.text.style.top = Math.ceil(hb + gap) + 'px';
+          }
+          var t = pt.text || pt.head; if (t) need = Math.max(need, t.getBoundingClientRect().bottom - top);
+        });
+        return need;
+      }
+      var lim = btnPrev.getBoundingClientRect().top - root.getBoundingClientRect().top - 0.75 * rem();
+      var lift = Math.max(0, Math.ceil(pass() - lim));
+      if (lift) { root.style.setProperty('--parcours-lift', lift + 'px'); pass(); }
     }
     fit();
 
@@ -142,6 +156,8 @@
         if (j > i) { pos[j] = { c: y + k.small / 2, s: k.scale }; y += (j < N - 1) ? k.pitch : k.small; }
       }
       var off = -y / 2, anim = animate && !reduce;
+      var room = MOBILE.matches && parts[i].media ? parts[i].media.getBoundingClientRect().height : 0;
+      gsap.set(idx, { scale: room && y > room ? room / y : 1, transformOrigin: '50% 0%' });
       if (idxTl) idxTl.progress(1);
       function place(n, j, d) { return { y: off + pos[j].c - k.big / 2, scale: pos[j].s, color: j === i ? C_ON : C_OFF, duration: d, ease: EASE }; }
       function lineTo(l, at) { return { y: off + (at === null ? 0 : at), height: L, autoAlpha: at === null ? 0 : 1 }; }
@@ -195,7 +211,7 @@
       var from = dir > 0 ? 'inset(100% 0% 0% 0%)' : 'inset(0% 0% 100% 0%)';
       var tl = busy = gsap.timeline({ defaults: { overwrite: 'auto' }, onComplete: function () {
         gsap.set(a.el, { autoAlpha: 0, zIndex: 1 });
-        gsap.set(a.lines.concat(a.tlines), { yPercent: 0 }); gsap.set([a.text, a.media, a.img].filter(Boolean), { clearProps: 'all' }); gsap.set(a.rolls, { yPercent: 0 }); gsap.set(b.fixed, { autoAlpha: 1 });
+        gsap.set(a.lines.concat(a.tlines), { yPercent: 0 }); gsap.set([a.media, a.img].filter(Boolean), { clearProps: 'all' }); if (a.text) gsap.set(a.text, { clearProps: 'opacity,visibility' }); gsap.set(a.rolls, { yPercent: 0 }); gsap.set(b.fixed, { autoAlpha: 1 });
         gsap.set([b.media, b.img].filter(Boolean), { clearProps: 'clipPath,transform,scale' });
         busy = null; startTimer();
       } });
@@ -297,7 +313,7 @@
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }, 150); });
 
-    window.InstitutParcours = { version: '1.4.2', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.4.3', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
