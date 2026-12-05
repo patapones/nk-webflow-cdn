@@ -1,0 +1,16 @@
+/*!
+ * PageLocaleCarte v1.0.0 (05/12/2026) · carte statique animée des pages locales (L'Art du Regard) · module NK Studio créa
+ * Montage : ArtDuRegard/13-webflow/pages-locales-montage.md. Cartes : 13-webflow/outils/carte-locale.py.
+ *
+ * Balisage : l'image de la carte (champ CMS « Venir · Carte ») porte l'attribut [data-carte]. Le SVG contient :
+ * [data-carte-route="n"] (trait pointillé de la ville n, n = rang du plus proche au plus lointain de Biscarrosse),
+ * [data-carte-reveal="n"] (masque plein du même trait), [data-carte-dot] (point de Biscarrosse), [data-carte-ring] (anneau).
+ *
+ * Comportement (Kevin, 05/12 : « une petite animation sympa », validée) : le module remplace l'image par le même SVG
+ * dans la page (fetch de l'adresse de l'image, texte alternatif repris en aria-label). Une seule fois, quand la carte
+ * arrive à 75 % de la hauteur de l'écran : chaque trajet se dessine de sa ville vers Biscarrosse (1,1 s, power2.inOut,
+ * 0,09 s d'écart, du plus proche au plus lointain), puis le point de Biscarrosse grossit et l'anneau s'ouvre une fois
+ * (onde douce, 1,2 s). Villes et noms visibles d'emblée.
+ * Sans JavaScript, sans GSAP ou si le SVG ne se charge pas : l'image reste, carte entière. Mouvement réduit : carte entière.
+ */
+!function(){"use strict";var t=window,e=document;if(!t.__nkCarte){t.__nkCarte=!0;var r=t.matchMedia&&t.matchMedia("(prefers-reduced-motion: reduce)").matches;"loading"===e.readyState?e.addEventListener("DOMContentLoaded",o):o()}function a(a){if(!a.getAttribute("data-carte-ready")){a.setAttribute("data-carte-ready","1");var o=a.currentSrc||a.src;o&&/\.svg(\?|$)/i.test(o)&&fetch(o,{mode:"cors"}).then(function(t){if(!t.ok)throw 0;return t.text()}).then(function(o){var i=(new DOMParser).parseFromString(o,"image/svg+xml").documentElement;i&&"svg"===i.nodeName.toLowerCase()&&((i=e.importNode(i,!0)).removeAttribute("width"),i.removeAttribute("height"),i.setAttribute("class",a.getAttribute("class")||""),i.setAttribute("role","img"),i.setAttribute("aria-label",a.getAttribute("alt")||""),i.style.display="block",i.style.width="100%",i.style.height="auto",a.parentNode.replaceChild(i,a),function(e){var a=t.gsap,o=Array.prototype.slice.call(e.querySelectorAll("[data-carte-reveal]"));o.sort(function(t,e){return+t.getAttribute("data-carte-reveal")-+e.getAttribute("data-carte-reveal")});var i=e.querySelector("[data-carte-dot]"),n=e.querySelector("[data-carte-ring]");if(a&&!r&&o.length)if(o.forEach(function(t){var e=t.getTotalLength();t.style.strokeDasharray=e+" "+e,t.style.strokeDashoffset=e}),i&&a.set(i,{scale:0,transformOrigin:"50% 50%"}),n&&a.set(n,{scale:.4,opacity:0,transformOrigin:"50% 50%"}),"IntersectionObserver"in t){var c=new IntersectionObserver(function(t){t.forEach(function(t){t.isIntersecting&&(c.disconnect(),s())})},{rootMargin:"0px 0px -25% 0px"});c.observe(e)}else s();function s(){var t=a.timeline();t.to(o,{strokeDashoffset:0,duration:1.1,ease:"power2.inOut",stagger:.09}),i&&t.to(i,{scale:1,duration:.6,ease:"back.out(2)"},"-=0.35"),n&&t.fromTo(n,{scale:.4,opacity:0},{keyframes:[{opacity:1,duration:.25},{opacity:.6,duration:.95}],scale:1,duration:1.2,ease:"power3.out"},"<0.1")}}(i))}).catch(function(){})}}function o(){for(var t=e.querySelectorAll("img[data-carte]"),r=0;r<t.length;r++)a(t[r])}}();
