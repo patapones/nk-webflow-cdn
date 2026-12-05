@@ -1,5 +1,5 @@
 /*!
- * RealisationsPage v1.3.0 (05/12/2026) · page /realisations (L'Art du Regard) · module NK Studio créa
+ * RealisationsPage v1.3.1 (05/12/2026) · page /realisations (L'Art du Regard) · module NK Studio créa
  * D'après la démo validée par Kevin (/demo-realisations, CDN v0.6.1 : realisations-proto.js, realisations-courbure.js,
  * realisations-vol.js, survol de realisations-donnees-survol.js). Montage : ArtDuRegard/13-webflow/realisations-page-montage.md.
  *
@@ -15,6 +15,8 @@
  * Footer sous la galerie (Kevin, 05/12) : l'écran [data-rl-screen] (en-tête + bande + filtres, 100svh comme la démo) est épinglé
  * (ScrollTrigger + Lenis du site) ; pendant l'épinglage, la molette / le doigt font tourner le carrousel comme dans la démo,
  * puis la page descend au footer. Glisser (souris, doigt), trackpad horizontal et flèches du clavier en plus.
+ * v1.3.1 (05/12) : molette sur les photos pendant l'animation d'un filtre ou d'une fermeture : avalée (elle faisait descendre
+ * la page, et le carrousel ne répondait plus tant qu'on n'était pas remonté tout en haut).
  * v1.3.0 (05/12) : hauteur des photos plafonnée (data-rl-max sur la bande, en rem, 30 par défaut) ; sur un écran très haut,
  * les photos restent collées aux filtres (l'espace libre passe au-dessus).
  * v1.2.0 (05/12, 2e vidéo de Kevin) : plus d'épinglage ; molette sur les photos = carrousel tant que la page est tout en haut,
@@ -187,10 +189,11 @@
     var SPEED = 2;
     function pageY() { return window.NK && NK.lenis ? NK.lenis.scroll : scrollY; }
     G.addEventListener('wheel', function (e) {
-      if (open || locked) return;
+      if (open) return;
       var horiz = Math.abs(e.deltaX) > Math.abs(e.deltaY);
       if (!horiz && pageY() > 4) return; // page déjà descendue : on la laisse défiler
-      e.preventDefault(); e.stopPropagation(); L += (horiz ? e.deltaX : e.deltaY) * SPEED;
+      e.preventDefault(); e.stopPropagation(); // en haut de page, la molette sur les photos ne fait jamais descendre la page
+      if (!locked) L += (horiz ? e.deltaX : e.deltaY) * SPEED; // (pendant un filtre ou une fermeture : avalée, sinon la page partait)
     }, { passive: false });
     F.style.scrollbarWidth = 'none'; // barre de filtres défilante sans barre grise (tablette / mobile)
     G.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') { L += STEP; e.preventDefault(); } if (e.key === 'ArrowLeft') { L -= STEP; e.preventDefault(); } });
@@ -357,7 +360,7 @@
     build(ITEMS); place();
     gsap.from(photos(visible()), { opacity: 0, scale: .88, yPercent: 3.5, duration: .9, ease: 'power3.out', stagger: .07, delay: .1 });
     gsap.fromTo(titles(cards), { yPercent: 100 }, { yPercent: 0, duration: .4, ease: 'power2.out', delay: .1, force3D: false });
-    window.RealisationsPage = { version: '1.3.0', items: ITEMS.length, webgl: !!gl, vol: !!vol };
+    window.RealisationsPage = { version: '1.3.1', items: ITEMS.length, webgl: !!gl, vol: !!vol };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
