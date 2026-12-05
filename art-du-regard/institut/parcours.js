@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.5.2 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.6.0 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,8 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.6.0 : index « compteur » (grand numéro fixe, seul le chiffre roule ; filets fixes ; petits numéros qui glissent
+ *   dans leur zone sans toucher les filets), validé par Kevin.
  * v1.5.2 : mobile, barres poussées hors de l'écran (haut vers le haut, bas vers le bas) au lieu d'un fondu.
  * v1.5.1 : mobile, index calé en haut de la photo pour tous les chapitres (maquette).
  * v1.5.0 : mobile plein écran immersif (option 2 de Kevin) : écran 100svh épinglé tout en haut, menu du haut et barre du bas
@@ -143,41 +145,72 @@
     }
     var C_ON = parts[0].head ? getComputedStyle(parts[0].head).color : '#323232';
     var C_OFF = nums[1] ? getComputedStyle(nums[1]).color : '#6e6e6e';
-    var idxTl = null;
-    function layout(i, animate) {
-      if (!idx) return;
-      var k = metrics(), y = 0, pos = [], lb = null, la = null;
-      var both = i > 0 && i < N - 1, L = both ? k.lineShort : k.lineLong;
+    /* ---------- index « compteur » (Kevin, 05/12) : grand numéro fixe dont seul le chiffre roule, filets fixes au-dessus /
+       au-dessous, petits numéros qui glissent d'un cran dans leur zone sans jamais toucher un filet ---------- */
+    var bigEl = null, bigMask = null, bigDigit = null, shownI = -1, idxTl = null;
+    if (idx && nums.length) {
+      bigEl = document.createElement('span'); bigEl.className = nums[0].className; bigEl.setAttribute('aria-hidden', 'true');
+      bigEl.appendChild(document.createTextNode('0'));
+      bigMask = document.createElement('span');
+      bigMask.style.cssText = 'display:inline-block;position:relative;overflow:hidden;vertical-align:bottom;padding-top:.12em;margin-top:-.12em;padding-bottom:.12em;margin-bottom:-.12em';
+      bigDigit = document.createElement('span'); bigDigit.style.display = 'inline-block'; bigDigit.textContent = '1';
+      bigMask.appendChild(bigDigit); bigEl.appendChild(bigMask); idx.appendChild(bigEl);
+    }
+    function digit(i) { return String((nums[i] && nums[i].textContent.replace(/\D/g, '').slice(-1)) || (i + 1)); }
+    function geo(i) {
+      var k = metrics(), s = 1, L = MOBILE.matches ? k.lineShort : k.lineLong;
+      var reach = k.bigH / 2 + k.gapB + L + k.gapS + k.small + (N - 2) * k.pitch, base = 0;
+      if (MOBILE.matches && parts[i].media) { var h = parts[i].media.getBoundingClientRect().height; base = h / 2; s = Math.min(1, (h / 2) / reach); }
+      var bh = k.bigH * s, gb = k.gapB * s, gs = k.gapS * s, sm = k.small * s, pi = k.pitch * s; L = L * s;
+      var g = { s: s, k: k, base: base, L: L, big: base, nums: [] };
+      g.lb = base - bh / 2 - gb - L; g.la = base + bh / 2 + gb;
       for (var j = 0; j < N; j++) {
-        if (j < i) { pos[j] = { c: y + k.small / 2, s: k.scale }; y += (j === i - 1) ? k.small + k.gapS : k.pitch; }
-        if (j === i) {
-          if (i > 0) { lb = y; y += L + k.gapB; }
-          pos[j] = { c: y + k.bigH / 2, s: 1 }; y += k.bigH + k.gapB;
-          if (i < N - 1) { la = y; y += L + k.gapS; }
-        }
-        if (j > i) { pos[j] = { c: y + k.small / 2, s: k.scale }; y += (j < N - 1) ? k.pitch : k.small; }
+        if (j < i) g.nums[j] = g.lb - gs - sm / 2 - (i - 1 - j) * pi;
+        else if (j > i) g.nums[j] = g.la + L + gs + sm / 2 + (j - i - 1) * pi;
+        else g.nums[j] = null;
       }
-      var off = MOBILE.matches ? 0 : -y / 2, anim = animate && !reduce; // mobile : index calé en haut de la photo (maquette)
-      var room = MOBILE.matches && parts[i].media ? parts[i].media.getBoundingClientRect().height : 0;
-      gsap.set(idx, { scale: room && y > room ? room / y : 1, transformOrigin: '50% 0%' });
+      return g;
+    }
+    function layout(i, animate, dir) {
+      if (!idx) return;
+      var g = geo(i), k = g.k, anim = animate && !reduce && shownI > -1, old = shownI; dir = dir || 1;
       if (idxTl) idxTl.progress(1);
-      function place(n, j, d) { return { y: off + pos[j].c - k.big / 2, scale: pos[j].s, color: j === i ? C_ON : C_OFF, duration: d, ease: EASE }; }
-      function lineTo(l, at) { return { y: off + (at === null ? 0 : at), height: L, autoAlpha: at === null ? 0 : 1 }; }
-      nums.forEach(function (n, j) { n.classList.toggle('is-current', j === i); });
+      function smallY(c) { return c - k.big / 2; }
       if (!anim) {
-        nums.forEach(function (n, j) { gsap.set(n, place(n, j, 0)); });
-        if (lineB) gsap.set(lineB, Object.assign(lineTo(lineB, lb), { scaleY: 1 }));
-        if (lineA) gsap.set(lineA, Object.assign(lineTo(lineA, la), { scaleY: 1 }));
-        gsap.set(idx, { autoAlpha: 1 }); return;
+        nums.forEach(function (n, j) {
+          if (g.nums[j] === null) gsap.set(n, { autoAlpha: 0 });
+          else gsap.set(n, { autoAlpha: 1, y: smallY(g.nums[j]), scale: k.scale * g.s, color: C_OFF });
+        });
+        if (bigEl) { gsap.set(bigEl, { y: g.big - k.big / 2, scale: g.s, color: C_ON }); bigDigit.textContent = digit(i); }
+        if (lineB) gsap.set(lineB, { y: g.lb, height: g.L, scaleY: 1, autoAlpha: i > 0 ? 1 : 0 });
+        if (lineA) gsap.set(lineA, { y: g.la, height: g.L, scaleY: 1, autoAlpha: i < N - 1 ? 1 : 0 });
+        gsap.set(idx, { autoAlpha: 1 }); shownI = i; return;
       }
-      // les filets ne traversent jamais les chiffres (Kevin, 05/12) : ils se rétractent vers le grand numéro,
-      // les chiffres glissent, puis ils se redessinent depuis le nouveau grand numéro
-      var tl = idxTl = gsap.timeline({ onComplete: function () { idxTl = null; } });
-      if (lineB) tl.to(lineB, { scaleY: 0, transformOrigin: '50% 100%', duration: 0.3, ease: 'power2.in' }, 0);
-      if (lineA) tl.to(lineA, { scaleY: 0, transformOrigin: '50% 0%', duration: 0.3, ease: 'power2.in' }, 0);
-      nums.forEach(function (n, j) { tl.to(n, place(n, j, 0.85), 0.25); });
-      if (lineB) tl.set(lineB, lineTo(lineB, lb), 0.31).to(lineB, { scaleY: 1, transformOrigin: '50% 100%', duration: 0.6, ease: 'power3.out' }, 0.95);
-      if (lineA) tl.set(lineA, lineTo(lineA, la), 0.31).to(lineA, { scaleY: 1, transformOrigin: '50% 0%', duration: 0.6, ease: 'power3.out' }, 0.95);
+      var tl = idxTl = gsap.timeline({ onComplete: function () { idxTl = null; } }), nudge = k.gapS * g.s * 0.6;
+      // grand numéro : seul le chiffre roule
+      if (bigDigit) {
+        var nd = document.createElement('span'); nd.style.cssText = 'display:inline-block;position:absolute;left:0;top:.12em'; nd.textContent = digit(i);
+        bigMask.appendChild(nd);
+        var od = bigDigit; bigDigit = nd;
+        tl.fromTo(nd, { yPercent: 110 * dir }, { yPercent: 0, duration: 0.75, ease: 'power3.inOut' }, 0.05)
+          .to(od, { yPercent: -110 * dir, duration: 0.75, ease: 'power3.inOut', onComplete: function () { od.remove(); nd.style.position = ''; nd.style.top = ''; } }, 0.05);
+      }
+      // petits numéros
+      nums.forEach(function (n, j) {
+        if (j === i) tl.to(n, { autoAlpha: 0, y: '-=' + nudge * dir, duration: 0.35, ease: 'power2.in' }, 0); // devient le grand : s'efface sans toucher le filet
+        else if (j === old) tl.fromTo(n, { autoAlpha: 0, y: smallY(g.nums[j]) + nudge * dir, scale: k.scale * g.s, color: C_OFF }, { autoAlpha: 1, y: smallY(g.nums[j]), duration: 0.6, ease: 'power3.out' }, 0.4); // l'ancien grand apparaît contre le filet
+        else tl.to(n, { y: smallY(g.nums[j]), scale: k.scale * g.s, duration: 0.8, ease: EASE }, 0.1); // les autres glissent d'un cran
+      });
+      // filets fixes : n'apparaissent / ne disparaissent qu'aux extrémités (01 et 05)
+      if (lineB) { var vb = i > 0, wb = old > 0;
+        if (vb && !wb) tl.set(lineB, { y: g.lb, height: g.L, autoAlpha: 1, scaleY: 0, transformOrigin: '50% 100%' }, 0).to(lineB, { scaleY: 1, duration: 0.6, ease: 'power3.out' }, 0.35);
+        else if (!vb && wb) tl.to(lineB, { scaleY: 0, transformOrigin: '50% 100%', duration: 0.4, ease: 'power2.in' }, 0).set(lineB, { autoAlpha: 0 });
+        else tl.set(lineB, { y: g.lb, height: g.L }, 0); }
+      if (lineA) { var va = i < N - 1, wa = old < N - 1;
+        if (va && !wa) tl.set(lineA, { y: g.la, height: g.L, autoAlpha: 1, scaleY: 0, transformOrigin: '50% 0%' }, 0).to(lineA, { scaleY: 1, duration: 0.6, ease: 'power3.out' }, 0.35);
+        else if (!va && wa) tl.to(lineA, { scaleY: 0, transformOrigin: '50% 0%', duration: 0.4, ease: 'power2.in' }, 0).set(lineA, { autoAlpha: 0 });
+        else tl.set(lineA, { y: g.la, height: g.L }, 0); }
+      shownI = i;
     }
 
     /* ---------- minuteur (trait sous le numéro en cours qui se dessine) ---------- */
@@ -204,7 +237,7 @@
       cur = n;
       b.el.removeAttribute('inert'); b.el.setAttribute('aria-hidden', 'false');
       a.el.setAttribute('inert', ''); a.el.setAttribute('aria-hidden', 'true');
-      layout(n, true);
+      layout(n, true, dir);
       if (reduce) {
         gsap.set(a.el, { autoAlpha: 0, zIndex: 1 }); gsap.set(b.el, { autoAlpha: 1, zIndex: 2 });
         startTimer(); return;
@@ -328,7 +361,7 @@
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }, 150); });
 
-    window.InstitutParcours = { version: '1.5.2', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.6.0', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
