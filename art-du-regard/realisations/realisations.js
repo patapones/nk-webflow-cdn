@@ -1,5 +1,5 @@
 /*!
- * RealisationsPage v1.1.0 (05/12/2026) · page /realisations (L'Art du Regard) · module NK Studio créa
+ * RealisationsPage v1.2.0 (05/12/2026) · page /realisations (L'Art du Regard) · module NK Studio créa
  * D'après la démo validée par Kevin (/demo-realisations, CDN v0.6.1 : realisations-proto.js, realisations-courbure.js,
  * realisations-vol.js, survol de realisations-donnees-survol.js). Montage : ArtDuRegard/13-webflow/realisations-page-montage.md.
  *
@@ -15,6 +15,8 @@
  * Footer sous la galerie (Kevin, 05/12) : l'écran [data-rl-screen] (en-tête + bande + filtres, 100svh comme la démo) est épinglé
  * (ScrollTrigger + Lenis du site) ; pendant l'épinglage, la molette / le doigt font tourner le carrousel comme dans la démo,
  * puis la page descend au footer. Glisser (souris, doigt), trackpad horizontal et flèches du clavier en plus.
+ * v1.2.0 (05/12, 2e vidéo de Kevin) : plus d'épinglage ; molette sur les photos = carrousel tant que la page est tout en haut,
+ * sinon la page défile (accès au footer) ; comparateur : plus de sélection de la photo (overlay gris au glisser).
  * v1.1.0 (05/12, vidéo de Kevin) : écran épinglé (molette = carrousel) ; photo « après » visible à l'ouverture (le WebGL de la bande
  * la cachait) ; plans WebGL remesurés quand la bande bouge dans la page ; barre de filtres sans barre de défilement.
  * Sans photo avant : la photo s'agrandit sans comparateur (aide « Glissez pour comparer » masquée).
@@ -176,17 +178,15 @@
       onDragEnd: function (e) { G.classList.remove('is-drag'); if (!locked && e.axis !== 'y') L -= e.velocityX * .3; setTimeout(function () { dragged = false; }); } });
     // Molette = carrousel, comme la démo : l'écran (en-tête + bande + filtres) est épinglé et le défilement vertical
     // de la page (Lenis) fait tourner le carrousel ; après PIN écrans, l'épinglage se relâche et la page descend au footer.
-    var SCR = document.querySelector('[data-rl-screen]'), PIN = 5, SPEED = 2, lastY = null;
-    if (SCR && window.ScrollTrigger) {
-      gsap.registerPlugin(ScrollTrigger);
-      ScrollTrigger.create({ trigger: SCR, start: 'top top', end: function () { return '+=' + Math.round(innerHeight * PIN); },
-        pin: true, pinSpacing: true, anticipatePin: 1, invalidateOnRefresh: true,
-        onUpdate: function (self) { var y = self.scroll(); if (lastY !== null && !open && !locked) L += (y - lastY) * SPEED; lastY = y; } });
-    }
-    // trackpad : le glissé horizontal fait tourner le carrousel sans faire défiler la page
+    // Molette (Kevin, 05/12) : page tout en haut + souris sur les photos = le carrousel tourne (comme la démo) ;
+    // ailleurs (en-tête, filtres) ou dès que la page est descendue = la page défile jusqu'au footer. Trackpad horizontal = carrousel.
+    var SPEED = 2;
+    function pageY() { return window.NK && NK.lenis ? NK.lenis.scroll : scrollY; }
     G.addEventListener('wheel', function (e) {
-      if (open || locked || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
-      e.preventDefault(); e.stopPropagation(); L += e.deltaX * SPEED;
+      if (open || locked) return;
+      var horiz = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+      if (!horiz && pageY() > 4) return; // page déjà descendue : on la laisse défiler
+      e.preventDefault(); e.stopPropagation(); L += (horiz ? e.deltaX : e.deltaY) * SPEED;
     }, { passive: false });
     F.style.scrollbarWidth = 'none'; // barre de filtres défilante sans barre grise (tablette / mobile)
     G.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') { L += STEP; e.preventDefault(); } if (e.key === 'ArrowLeft') { L -= STEP; e.preventDefault(); } });
@@ -300,7 +300,9 @@
       hd.style.touchAction = 'none'; av.style.clipPath = 'inset(0 100% 0 0)';
       inner.append.apply(inner, [av, hd].concat(lbs));
       var drag = function (e) { var r = inner.getBoundingClientRect(); gsap.killTweensOf(pos); set((e.clientX - r.left) / r.width * 100); };
-      inner.onpointerdown = function (e) { drag(e); inner.setPointerCapture(e.pointerId); inner.onpointermove = drag; };
+      // pas de sélection : glisser sélectionnait la photo et Chrome l'assombrissait (overlay gris, vidéo de Kevin 05/12)
+      inner.style.userSelect = inner.style.webkitUserSelect = 'none'; inner.style.touchAction = 'none';
+      inner.onpointerdown = function (e) { e.preventDefault(); drag(e); inner.setPointerCapture(e.pointerId); inner.onpointermove = drag; };
       inner.onpointerup = function () { inner.onpointermove = null; };
       hd.onkeydown = function (e) { if (e.key === 'ArrowLeft') { set(pos.v - 5); e.preventDefault(); } if (e.key === 'ArrowRight') { set(pos.v + 5); e.preventDefault(); } };
       return { els: [av, hd].concat(lbs), fade: [hd].concat(lbs), set: set };
@@ -331,7 +333,7 @@
     function close() {
       if (!open || locked) return; locked = true; var c = open, inner = S.querySelector('[data-rl-inner]'); reveal && reveal.kill();
       gsap.to(extra.concat([CAP, X]), { opacity: 0, duration: .3, ease: 'power2.in', onComplete: function () {
-        extra.forEach(function (e) { e.remove(); }); extra = []; inner.onpointerdown = inner.onpointermove = inner.onpointerup = null;
+        extra.forEach(function (e) { e.remove(); }); extra = []; inner.onpointerdown = inner.onpointermove = inner.onpointerup = null; inner.style.touchAction = '';
         measure(); place();
         fly(inner, inner.getBoundingClientRect(), c.el.getBoundingClientRect(), c.el, function () {
           if (c.el.__glReady) glShow(c.el, true); // de retour dans la bande : la photo WebGL reprend la main
@@ -351,7 +353,7 @@
     build(ITEMS); place();
     gsap.from(photos(visible()), { opacity: 0, scale: .88, yPercent: 3.5, duration: .9, ease: 'power3.out', stagger: .07, delay: .1 });
     gsap.fromTo(titles(cards), { yPercent: 100 }, { yPercent: 0, duration: .4, ease: 'power2.out', delay: .1, force3D: false });
-    window.RealisationsPage = { version: '1.1.0', items: ITEMS.length, webgl: !!gl, vol: !!vol };
+    window.RealisationsPage = { version: '1.2.0', items: ITEMS.length, webgl: !!gl, vol: !!vol };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
