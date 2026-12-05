@@ -1,5 +1,5 @@
 /*!
- * RealisationsPage v1.2.0 (05/12/2026) · page /realisations (L'Art du Regard) · module NK Studio créa
+ * RealisationsPage v1.3.0 (05/12/2026) · page /realisations (L'Art du Regard) · module NK Studio créa
  * D'après la démo validée par Kevin (/demo-realisations, CDN v0.6.1 : realisations-proto.js, realisations-courbure.js,
  * realisations-vol.js, survol de realisations-donnees-survol.js). Montage : ArtDuRegard/13-webflow/realisations-page-montage.md.
  *
@@ -15,6 +15,8 @@
  * Footer sous la galerie (Kevin, 05/12) : l'écran [data-rl-screen] (en-tête + bande + filtres, 100svh comme la démo) est épinglé
  * (ScrollTrigger + Lenis du site) ; pendant l'épinglage, la molette / le doigt font tourner le carrousel comme dans la démo,
  * puis la page descend au footer. Glisser (souris, doigt), trackpad horizontal et flèches du clavier en plus.
+ * v1.3.0 (05/12) : hauteur des photos plafonnée (data-rl-max sur la bande, en rem, 30 par défaut) ; sur un écran très haut,
+ * les photos restent collées aux filtres (l'espace libre passe au-dessus).
  * v1.2.0 (05/12, 2e vidéo de Kevin) : plus d'épinglage ; molette sur les photos = carrousel tant que la page est tout en haut,
  * sinon la page défile (accès au footer) ; comparateur : plus de sélection de la photo (overlay gris au glisser).
  * v1.1.0 (05/12, vidéo de Kevin) : écran épinglé (molette = carrousel) ; photo « après » visible à l'ouverture (le WebGL de la bande
@@ -136,8 +138,10 @@
     function measure() {
       var r = rem(), nm = cards[0] && cards[0].el.querySelector('[data-rl-name]');
       ROOM = Math.ceil((nm ? nm.offsetHeight + parseFloat(getComputedStyle(nm).marginBottom) : 1.375 * r) + .75 * r) + 4; // titre + place du survol
-      H = G.clientHeight - ROOM; W = Math.round(H * 333 / 449); STEP = W + Math.round(1.25 * r);
-      cards.forEach(function (c) { var s = c.el.style; s.position = 'absolute'; s.left = '0px'; s.top = ROOM + 'px'; s.width = W + 'px'; s.height = H + 'px'; s.willChange = 'transform'; });
+      var mx = parseFloat(G.getAttribute('data-rl-max')) || 30;
+      H = Math.min(G.clientHeight - ROOM, Math.round(mx * r)); W = Math.round(H * 333 / 449); STEP = W + Math.round(1.25 * r);
+      var top = G.clientHeight - H; // collé aux filtres : l'espace libre (écran très haut) passe au-dessus
+      cards.forEach(function (c) { var s = c.el.style; s.position = 'absolute'; s.left = '0px'; s.top = top + 'px'; s.width = W + 'px'; s.height = H + 'px'; s.willChange = 'transform'; });
       SPAN = cards.length * STEP;
     }
     function build(list) {
@@ -353,7 +357,7 @@
     build(ITEMS); place();
     gsap.from(photos(visible()), { opacity: 0, scale: .88, yPercent: 3.5, duration: .9, ease: 'power3.out', stagger: .07, delay: .1 });
     gsap.fromTo(titles(cards), { yPercent: 100 }, { yPercent: 0, duration: .4, ease: 'power2.out', delay: .1, force3D: false });
-    window.RealisationsPage = { version: '1.2.0', items: ITEMS.length, webgl: !!gl, vol: !!vol };
+    window.RealisationsPage = { version: '1.3.0', items: ITEMS.length, webgl: !!gl, vol: !!vol };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
