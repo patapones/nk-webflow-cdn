@@ -1,5 +1,5 @@
 /*!
- * RealisationsPage v1.3.1 (05/12/2026) · page /realisations (L'Art du Regard) · module NK Studio créa
+ * RealisationsPage v1.4.0 (05/12/2026) · page /realisations (L'Art du Regard) · module NK Studio créa
  * D'après la démo validée par Kevin (/demo-realisations, CDN v0.6.1 : realisations-proto.js, realisations-courbure.js,
  * realisations-vol.js, survol de realisations-donnees-survol.js). Montage : ArtDuRegard/13-webflow/realisations-page-montage.md.
  *
@@ -15,6 +15,8 @@
  * Footer sous la galerie (Kevin, 05/12) : l'écran [data-rl-screen] (en-tête + bande + filtres, 100svh comme la démo) est épinglé
  * (ScrollTrigger + Lenis du site) ; pendant l'épinglage, la molette / le doigt font tourner le carrousel comme dans la démo,
  * puis la page descend au footer. Glisser (souris, doigt), trackpad horizontal et flèches du clavier en plus.
+ * v1.4.0 (05/12, Kevin sur mobile : « photos trop petites ») : en mobile (≤ 479), photos calées sur la largeur (70 % de l'écran,
+ * data-rl-mobile pour régler) et bande à leur hauteur ; l'écran n'est plus limité à 100svh (styles du palier Mobile).
  * v1.3.1 (05/12) : molette sur les photos pendant l'animation d'un filtre ou d'une fermeture : avalée (elle faisait descendre
  * la page, et le carrousel ne répondait plus tant qu'on n'était pas remonté tout en haut).
  * v1.3.0 (05/12) : hauteur des photos plafonnée (data-rl-max sur la bande, en rem, 30 par défaut) ; sur un écran très haut,
@@ -137,12 +139,20 @@
     /* ---------- Carrousel infini (démo 28/10 → 03/11) ---------- */
     var quiet = false, cards = [], W = 0, H = 0, STEP = 0, SPAN = 0, L = 0, R = 0, Z = 0, B = 1, locked = false, dragged = false, open = null, VEL = 0, lastSize = 0, ROOM = 0;
     function vw() { return G.clientWidth; }
+    var MOBILE = matchMedia('(max-width: 479px)'); // palier Mobile de Webflow (≤ 479)
     function measure() {
       var r = rem(), nm = cards[0] && cards[0].el.querySelector('[data-rl-name]');
       ROOM = Math.ceil((nm ? nm.offsetHeight + parseFloat(getComputedStyle(nm).marginBottom) : 1.375 * r) + .75 * r) + 4; // titre + place du survol
-      var mx = parseFloat(G.getAttribute('data-rl-max')) || 30;
-      H = Math.min(G.clientHeight - ROOM, Math.round(mx * r)); W = Math.round(H * 333 / 449); STEP = W + Math.round(1.25 * r);
-      var top = G.clientHeight - H; // collé aux filtres : l'espace libre (écran très haut) passe au-dessus
+      var mx = parseFloat(G.getAttribute('data-rl-max')) || 30, top;
+      if (MOBILE.matches) { // mobile : photos calées sur la largeur (une grande au centre, les voisines qui dépassent), la bande prend leur hauteur
+        W = Math.round(vw() * (parseFloat(G.getAttribute('data-rl-mobile')) || .7)); H = Math.round(W * 449 / 333);
+        G.style.height = (H + ROOM) + 'px'; top = ROOM;
+      } else {
+        if (G.style.height) G.style.height = '';
+        H = Math.min(G.clientHeight - ROOM, Math.round(mx * r)); W = Math.round(H * 333 / 449);
+        top = G.clientHeight - H; // collé aux filtres : l'espace libre (écran très haut) passe au-dessus
+      }
+      STEP = W + Math.round(1.25 * r);
       cards.forEach(function (c) { var s = c.el.style; s.position = 'absolute'; s.left = '0px'; s.top = top + 'px'; s.width = W + 'px'; s.height = H + 'px'; s.willChange = 'transform'; });
       SPAN = cards.length * STEP;
     }
@@ -169,7 +179,7 @@
     }
     gsap.ticker.add(function (t, dt) {
       var size = G.clientWidth + G.clientHeight * 1e4;
-      if (!open && size !== lastSize) { lastSize = size; measure(); place(); }
+      if (!open && size !== lastSize) { measure(); place(); lastSize = G.clientWidth + G.clientHeight * 1e4; }
       if (open || !STEP) return;
       var r = Math.min(4, Math.max(.25, (dt || 16.7) / 16.7)), d = L - R;
       R = Math.abs(d) < .01 ? L : R + d * (1 - Math.pow(1 - .055, r));
@@ -360,7 +370,7 @@
     build(ITEMS); place();
     gsap.from(photos(visible()), { opacity: 0, scale: .88, yPercent: 3.5, duration: .9, ease: 'power3.out', stagger: .07, delay: .1 });
     gsap.fromTo(titles(cards), { yPercent: 100 }, { yPercent: 0, duration: .4, ease: 'power2.out', delay: .1, force3D: false });
-    window.RealisationsPage = { version: '1.3.1', items: ITEMS.length, webgl: !!gl, vol: !!vol };
+    window.RealisationsPage = { version: '1.4.0', items: ITEMS.length, webgl: !!gl, vol: !!vol };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
