@@ -235,17 +235,17 @@
         if (lineA) gsap.set(lineA, Object.assign(lineTo(la), { scaleY: 1 }));
         gsap.set(idx, { autoAlpha: 1 }); return;
       }
-      // 1.8.1 (Kevin, 06/12) : les filets ne s'animent plus (ni rétraction ni tracé) : ils suivent simplement les chiffres,
-      // dans le même mouvement ; un filet qui n'existe pas au chapitre d'avant (01 → 02) est posé à sa place d'arrivée
-      // et apparaît en fondu court pendant le glissement (celui qui disparaît, 04 → 05, s'efface de même)
+      // 1.8.1 (Kevin, 06/12) : les filets ne s'animent plus (ni rétraction ni tracé). S'ils glissaient avec les chiffres,
+      // le filet sous le numéro en cours traverserait celui qui devient grand (mesuré : ~0,2 s sur 02) : ils s'effacent
+      // d'un coup bref au départ, les chiffres glissent, puis ils réapparaissent en place quand les chiffres sont posés
       var tl = idxTl = gsap.timeline({ onComplete: function () { idxTl = null; } });
       nums.forEach(function (n, j) { tl.to(n, place(j, 0.85), 0); });
       function follow(line, at) {
-        var was = gsap.getProperty(line, 'autoAlpha') > 0.5, now = at !== null, to = lineTo(at);
+        var was = gsap.getProperty(line, 'autoAlpha') > 0.5, to = lineTo(at);
         gsap.set(line, { scaleY: 1 });
-        if (was && now) tl.to(line, { y: to.y, height: to.height, duration: 0.85, ease: EASE }, 0);
-        else if (now) tl.set(line, { y: to.y, height: to.height, autoAlpha: 0 }, 0).to(line, { autoAlpha: 1, duration: 0.35, ease: 'power1.out' }, 0.4);
-        else if (was) tl.to(line, { autoAlpha: 0, duration: 0.3, ease: 'power1.in' }, 0);
+        if (was) tl.to(line, { autoAlpha: 0, duration: 0.15, ease: 'power1.in' }, 0);
+        tl.set(line, { y: to.y, height: to.height }, 0.16);
+        if (at !== null) tl.fromTo(line, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3, ease: 'power1.out', immediateRender: false }, 0.72);
       }
       if (lineB) follow(lineB, lb);
       if (lineA) follow(lineA, la);
