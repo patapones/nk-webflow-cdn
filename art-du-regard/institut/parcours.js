@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.6.0 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.6.1 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,7 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.6.1 : mobile, écrans bas : bande et photo raccourcies juste ce qu'il faut (choix de Kevin), texte inchangé.
  * v1.6.0 : index « compteur » (grand numéro fixe, seul le chiffre roule ; filets fixes ; petits numéros qui glissent
  *   dans leur zone sans toucher les filets), validé par Kevin.
  * v1.5.2 : mobile, barres poussées hors de l'écran (haut vers le haut, bas vers le bas) au lieu d'un fondu.
@@ -122,7 +123,11 @@
         });
         return need;
       }
-      pass(); // option 2 de Kevin (plein écran immersif) : plus de remontée forcée du bloc
+      // écrans bas : la bande et la photo raccourcissent juste ce qu'il faut pour que le chapitre le plus long
+      // ne touche pas Précédent / Suivant (choix de Kevin : « photo un peu plus courte ») ; texte à sa taille
+      var lim = btnPrev.getBoundingClientRect().top - root.getBoundingClientRect().top - 1 * rem();
+      var lift = Math.max(0, Math.ceil(pass() - lim));
+      if (lift) { root.style.setProperty('--parcours-lift', lift + 'px'); pass(); }
     }
     fit();
 
@@ -361,7 +366,7 @@
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }, 150); });
 
-    window.InstitutParcours = { version: '1.6.0', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.6.1', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
