@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.6.2 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.7.0 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,8 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.7.0 : apparition dès l'entrée de la section à l'écran (et au rechargement) ; mobile, index étalé sur toute la hauteur de la
+ *   photo à chaque chapitre (premier numéro en haut, dernier en bas, filets = place restante) (Kevin).
  * v1.6.2 : mobile, Précédent / Suivant retirés (Kevin), chiffres de l'index à leur taille (plus de réduction),
  *   écarts resserrés et filets ajustés à la photo.
  * v1.6.1 : mobile, écrans bas : bande et photo raccourcies juste ce qu'il faut (choix de Kevin), texte inchangé.
@@ -166,20 +168,33 @@
     }
     function digit(i) { return String((nums[i] && nums[i].textContent.replace(/\D/g, '').slice(-1)) || (i + 1)); }
     function geo(i) {
-      var k = metrics(), s = 1, m = MOBILE.matches, L = m ? k.lineShort : k.lineLong, base = 0;
+      var k = metrics(), m = MOBILE.matches, L = m ? k.lineShort : k.lineLong, base = 0;
       var gb = k.gapB, gs = k.gapS, sm = k.small, pi = k.pitch, bh = k.bigH;
+      var g = { s: 1, k: k, nums: [] };
       if (m && parts[i].media) {
-        // mobile : chiffres jamais réduits (Kevin) ; écarts resserrés, filets ajustés à la moitié de la photo (16 à 50 px)
-        var r = rem() / 16, h = parts[i].media.getBoundingClientRect().height; base = h / 2;
-        gb = 8 * r; gs = 8 * r; pi = 18 * r;
-        L = Math.max(16 * r, Math.min(50 * r, h / 2 - (bh / 2 + gb + gs + sm + (N - 2) * pi)));
+        // mobile : l'index occupe toute la hauteur de la photo (Kevin) — premier numéro en haut, dernier en bas ;
+        // les filets prennent la place restante, le grand numéro se place entre eux ; chiffres jamais réduits
+        var r = rem() / 16, h = parts[i].media.getBoundingClientRect().height, a = i, b = N - 1 - i;
+        var gap = 8 * r; pi = 20 * r;
+        function blk(n) { return n ? sm + (n - 1) * pi : 0; }
+        var lines = (a > 0 ? 1 : 0) + (b > 0 ? 1 : 0);
+        var fixed = blk(a) + blk(b) + bh + lines * 2 * gap;
+        if (h - fixed < lines * 12 * r) { pi = Math.max(12 * r, pi - ((lines * 12 * r) - (h - fixed)) / Math.max(1, N - 2)); fixed = blk(a) + blk(b) + bh + lines * 2 * gap; }
+        L = Math.max(12 * r, (h - fixed) / Math.max(1, lines));
+        var y = 0;
+        for (var j = 0; j < a; j++) { g.nums[j] = y + sm / 2; y += (j < a - 1) ? pi : sm; }
+        if (a > 0) { y += gap; g.lb = y; y += L + gap; } else g.lb = -L;
+        g.big = y + bh / 2; g.nums[i] = null; y += bh;
+        if (b > 0) { y += gap; g.la = y; y += L + gap; } else g.la = y;
+        for (var q = i + 1; q < N; q++) { g.nums[q] = y + sm / 2; y += pi; }
+        g.L = L; return g;
       }
-      var g = { s: s, k: k, base: base, L: L, big: base, nums: [] };
-      g.lb = base - bh / 2 - gb - L; g.la = base + bh / 2 + gb;
-      for (var j = 0; j < N; j++) {
-        if (j < i) g.nums[j] = g.lb - gs - sm / 2 - (i - 1 - j) * pi;
-        else if (j > i) g.nums[j] = g.la + L + gs + sm / 2 + (j - i - 1) * pi;
-        else g.nums[j] = null;
+      g.big = 0; g.L = L;
+      g.lb = -bh / 2 - gb - L; g.la = bh / 2 + gb;
+      for (var j2 = 0; j2 < N; j2++) {
+        if (j2 < i) g.nums[j2] = g.lb - gs - sm / 2 - (i - 1 - j2) * pi;
+        else if (j2 > i) g.nums[j2] = g.la + L + gs + sm / 2 + (j2 - i - 1) * pi;
+        else g.nums[j2] = null;
       }
       return g;
     }
@@ -207,9 +222,10 @@
         tl.fromTo(nd, { yPercent: 110 * dir }, { yPercent: 0, duration: 0.75, ease: 'power3.inOut' }, 0.05)
           .to(od, { yPercent: -110 * dir, duration: 0.75, ease: 'power3.inOut', onComplete: function () { od.remove(); nd.style.position = ''; nd.style.top = ''; } }, 0.05);
       }
+      if (bigEl) tl.to(bigEl, { y: g.big - k.big / 2, duration: 0.8, ease: EASE }, 0.1);
       // petits numéros
       nums.forEach(function (n, j) {
-        if (j === i) tl.to(n, { autoAlpha: 0, y: '-=' + nudge * dir, duration: 0.35, ease: 'power2.in' }, 0); // devient le grand : s'efface sans toucher le filet
+        if (j === i) tl.to(n, { autoAlpha: 0, y: MOBILE.matches ? '+=0' : '-=' + nudge * dir, duration: MOBILE.matches ? 0.2 : 0.35, ease: 'power2.in' }, 0); // devient le grand : s'efface sans toucher le filet
         else if (j === old) tl.fromTo(n, { autoAlpha: 0, y: smallY(g.nums[j]) + nudge * dir, scale: k.scale * g.s, color: C_OFF }, { autoAlpha: 1, y: smallY(g.nums[j]), duration: 0.6, ease: 'power3.out' }, 0.4); // l'ancien grand apparaît contre le filet
         else tl.to(n, { y: smallY(g.nums[j]), scale: k.scale * g.s, duration: 0.8, ease: EASE }, 0.1); // les autres glissent d'un cran
       });
@@ -217,11 +233,11 @@
       if (lineB) { var vb = i > 0, wb = old > 0;
         if (vb && !wb) tl.set(lineB, { y: g.lb, height: g.L, autoAlpha: 1, scaleY: 0, transformOrigin: '50% 100%' }, 0).to(lineB, { scaleY: 1, duration: 0.6, ease: 'power3.out' }, 0.35);
         else if (!vb && wb) tl.to(lineB, { scaleY: 0, transformOrigin: '50% 100%', duration: 0.4, ease: 'power2.in' }, 0).set(lineB, { autoAlpha: 0 });
-        else tl.set(lineB, { y: g.lb, height: g.L }, 0); }
+        else tl.to(lineB, { y: g.lb, height: g.L, duration: 0.8, ease: EASE }, 0.1); }
       if (lineA) { var va = i < N - 1, wa = old < N - 1;
         if (va && !wa) tl.set(lineA, { y: g.la, height: g.L, autoAlpha: 1, scaleY: 0, transformOrigin: '50% 0%' }, 0).to(lineA, { scaleY: 1, duration: 0.6, ease: 'power3.out' }, 0.35);
         else if (!va && wa) tl.to(lineA, { scaleY: 0, transformOrigin: '50% 0%', duration: 0.4, ease: 'power2.in' }, 0).set(lineA, { autoAlpha: 0 });
-        else tl.set(lineA, { y: g.la, height: g.L }, 0); }
+        else tl.to(lineA, { y: g.la, height: g.L, duration: 0.8, ease: EASE }, 0.1); }
       shownI = i;
     }
 
@@ -319,6 +335,9 @@
         }
       });
       paused.view = true; // pas de minuteur : c'est le défilement qui fait avancer
+      // apparition dès que la section entre à l'écran (sinon bande vide en arrivant), ou tout de suite au rechargement
+      ST.create({ trigger: root, start: 'top 75%', onEnter: firstReveal, onEnterBack: firstReveal });
+      if (root.getBoundingClientRect().top < innerHeight * 0.75) firstReveal();
     } else if ('IntersectionObserver' in window) {
       new IntersectionObserver(function (es) {
         es.forEach(function (e) { paused.view = e.intersectionRatio < 0.5; if (!paused.view) firstReveal(); syncTimer(); });
@@ -373,7 +392,7 @@
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }, 150); });
 
-    window.InstitutParcours = { version: '1.6.2', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.7.0', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
