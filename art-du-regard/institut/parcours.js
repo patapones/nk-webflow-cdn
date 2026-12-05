@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.8.0 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.8.1 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,7 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.8.1 (Kevin, 06/12) : filets de l'index sans animation propre (plus de rétraction / tracé) : ils glissent avec les chiffres.
  * v1.8.0 (Kevin, 06/12) : desktop / tablette, retour à l'index de la 1.5 (numéro en cours qui grossit, l'ancien qui rapetisse),
  *   colonne recentrée sur le milieu de la photo à chaque chapitre ; un geste de molette / trackpad / clavier = un chapitre
  *   (gestes avalés pendant le passage, fin d'inertie ignorée, élan coupé à l'entrée) ; filet du repère dessiné à l'arrivée ;
@@ -234,14 +235,20 @@
         if (lineA) gsap.set(lineA, Object.assign(lineTo(la), { scaleY: 1 }));
         gsap.set(idx, { autoAlpha: 1 }); return;
       }
-      // les filets ne traversent jamais les chiffres : ils se rétractent vers le grand numéro, les chiffres glissent
-      // (et changent de taille), puis les filets se redessinent depuis le nouveau grand numéro
+      // 1.8.1 (Kevin, 06/12) : les filets ne s'animent plus (ni rétraction ni tracé) : ils suivent simplement les chiffres,
+      // dans le même mouvement ; un filet qui n'existe pas au chapitre d'avant (01 → 02) est posé à sa place d'arrivée
+      // et apparaît en fondu court pendant le glissement (celui qui disparaît, 04 → 05, s'efface de même)
       var tl = idxTl = gsap.timeline({ onComplete: function () { idxTl = null; } });
-      if (lineB) tl.to(lineB, { scaleY: 0, transformOrigin: '50% 100%', duration: 0.3, ease: 'power2.in' }, 0);
-      if (lineA) tl.to(lineA, { scaleY: 0, transformOrigin: '50% 0%', duration: 0.3, ease: 'power2.in' }, 0);
-      nums.forEach(function (n, j) { tl.to(n, place(j, 0.85), 0.25); });
-      if (lineB) tl.set(lineB, lineTo(lb), 0.31).to(lineB, { scaleY: 1, transformOrigin: '50% 100%', duration: 0.6, ease: 'power3.out' }, 0.95);
-      if (lineA) tl.set(lineA, lineTo(la), 0.31).to(lineA, { scaleY: 1, transformOrigin: '50% 0%', duration: 0.6, ease: 'power3.out' }, 0.95);
+      nums.forEach(function (n, j) { tl.to(n, place(j, 0.85), 0); });
+      function follow(line, at) {
+        var was = gsap.getProperty(line, 'autoAlpha') > 0.5, now = at !== null, to = lineTo(at);
+        gsap.set(line, { scaleY: 1 });
+        if (was && now) tl.to(line, { y: to.y, height: to.height, duration: 0.85, ease: EASE }, 0);
+        else if (now) tl.set(line, { y: to.y, height: to.height, autoAlpha: 0 }, 0).to(line, { autoAlpha: 1, duration: 0.35, ease: 'power1.out' }, 0.4);
+        else if (was) tl.to(line, { autoAlpha: 0, duration: 0.3, ease: 'power1.in' }, 0);
+      }
+      if (lineB) follow(lineB, lb);
+      if (lineA) follow(lineA, la);
     }
     function layout(i, animate, dir) {
       if (!idx) return;
@@ -495,7 +502,7 @@
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }, 150); });
 
-    window.InstitutParcours = { version: '1.8.0', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.8.1', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
