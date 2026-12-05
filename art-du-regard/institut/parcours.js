@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.8.4 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.8.5 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,8 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.8.5 (Kevin, 06/12) : sortie de la section en un seul geste, en haut comme en bas (défilement d'une demi-hauteur d'écran
+ *   dans la section voisine ; un geste mémorisé au 01 vers le haut fait sortir au lieu de ramener au 01).
  * v1.8.4 (Kevin, 06/12) : moins de latence à la souris : geste fait pendant un passage mémorisé et joué aussitôt après,
  *   passage 30 % plus rapide (même chorégraphie), filet du repère rempli pendant le passage.
  * v1.8.3 (Kevin, 06/12) : plus de tremblement à l'entrée / sortie de la section (anticipatePin retiré, élan plafonné au lieu d'être recadré).
@@ -447,8 +449,11 @@
     MOBILE.addEventListener && MOBILE.addEventListener('change', function () { immersive(st && st.isActive); });
     function goScroll(n, fromEnd, done) { // Précédent / Suivant, glisser : défile jusqu'au chapitre (le défilement déclenche le passage)
       if (!st) { go((n + N) % N); if (done) done(); return; }
-      n = Math.max(0, Math.min(N, n));
-      var y = n >= N ? st.end + 2 : (fromEnd ? st.end - 4 : st.start + (n + 0.02) * seg()); // après le 05 : section suivante
+      n = Math.max(-1, Math.min(N, n));
+      // 1.8.5 (Kevin, 06/12 : « il faut deux coups de molette pour sortir ») : la sortie va franchement dans la section
+      // voisine (une demi-hauteur d'écran), au lieu de s'arrêter au bord exact de la zone épinglée où rien ne bouge
+      var out = innerHeight * 0.5;
+      var y = n >= N ? st.end + out : (n < 0 ? Math.max(0, st.start - out) : (fromEnd ? st.end - 4 : st.start + (n + 0.02) * seg()));
       var fired = false; function end() { if (!fired) { fired = true; if (done) done(); } }
       if (window.NK && NK.lenis) NK.lenis.scrollTo(y, { duration: 0.9, onComplete: end }); else scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' });
       setTimeout(end, 1500); // filet de sécurité (défilement interrompu)
@@ -473,7 +478,8 @@
       })();
     }
     function stepDir(dir) {
-      if (dir > 0 && cur >= N - 1) { stepTo(N); return; }
+      if (dir > 0 && cur >= N - 1) { stepTo(N); return; }  // après le 05 : section suivante, d'un seul geste
+      if (dir < 0 && cur <= 0) { stepTo(-1); return; }      // avant le 01 : haut de la page, d'un seul geste
       stepTo(cur + dir);
     }
     function inSection() { return !!(st && st.isActive && started && !reduce); }
@@ -484,7 +490,6 @@
       var now = performance.now(), abs = Math.abs(dy), tail = now - lastWheel < 220 && !(abs > lastAbs * 1.6 && abs > 20); // même geste, sauf nouvel élan franc (trackpad)
       lastWheel = now; lastAbs = abs;
       var dir = dy > 0 ? 1 : -1;
-      if (!stepLock && dir < 0 && cur <= 0) return; // avant le 01 : la page remonte normalement
       e.preventDefault(); e.stopImmediatePropagation(); // Lenis ne reçoit pas le geste
       if (tail) return;
       if (stepLock) { if (now - stepT0 > 250) pending = dir; return; } // 1.8.4 : mémorisé, plus jamais perdu (pas le geste qui vient de lancer le pas)
@@ -498,7 +503,6 @@
       if (k === ' ' && t && t.closest && t.closest('button, a')) return;
       var dir = (k === 'ArrowDown' || k === 'PageDown' || (k === ' ' && !e.shiftKey)) ? 1 : (k === 'ArrowUp' || k === 'PageUp' || (k === ' ' && e.shiftKey)) ? -1 : 0;
       if (!dir) return;
-      if (!stepLock && dir < 0 && cur <= 0) return;
       e.preventDefault();
       if (!stepLock) stepDir(dir); else pending = dir;
     }, true);
@@ -532,7 +536,7 @@
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }, 150); });
 
-    window.InstitutParcours = { version: '1.8.4', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.8.5', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
