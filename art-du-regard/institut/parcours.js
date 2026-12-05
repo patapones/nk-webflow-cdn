@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.4.1 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.4.2 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,7 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.4.2 : mobile, le bloc remonte (--parcours-lift) si le chapitre le plus long touche Précédent / Suivant.
  * v1.4.1 : lignes qui sortent / entrent à 135 % (plus de restes du titre précédent dans les masques agrandis).
  * v1.4.0 : chapitres pilotés par le défilement (section épinglée, une portion de 85 % d'écran par chapitre),
  *   filet du repère = avancée dans le chapitre ; après le 05, la page continue (Kevin). Précédent / Suivant défilent.
@@ -94,6 +95,18 @@
         t.appendChild(r.mask); pt.rolls.push(r.inner);
       });
     });
+
+    /* ---------- mobile : si le chapitre le plus long dépasse sur Précédent / Suivant, tout le bloc remonte d'autant
+       (bande, photo, repère, titre, texte), la photo raccourcit ; réglé par --parcours-lift (styles du palier Mobile) ---------- */
+    function fit() {
+      root.style.setProperty('--parcours-lift', '0px');
+      if (!MOBILE.matches || !btnPrev) return;
+      var top = root.getBoundingClientRect().top, lim = btnPrev.getBoundingClientRect().top - top - 0.75 * rem(), need = 0;
+      parts.forEach(function (pt) { var t = pt.text || pt.head; if (t) need = Math.max(need, t.getBoundingClientRect().bottom - top); });
+      var lift = Math.max(0, Math.ceil(need - lim));
+      root.style.setProperty('--parcours-lift', lift + 'px');
+    }
+    fit();
 
     /* ---------- état de départ ---------- */
     chapters.forEach(function (c, i) {
@@ -281,10 +294,10 @@
     var rz, lastW = innerWidth; addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () {
       if (busy) busy.progress(1);
       if (innerWidth !== lastW) { lastW = innerWidth; parts.forEach(function (pt, i) { splitPart(pt); if (i !== cur) gsap.set(pt.lines.concat(pt.tlines), { yPercent: 0 }); }); }
-      if (started) layout(cur, false);
+      fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }, 150); });
 
-    window.InstitutParcours = { version: '1.4.1', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.4.2', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
