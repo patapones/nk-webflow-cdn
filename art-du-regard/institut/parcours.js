@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.0.0 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.0.1 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -11,6 +11,8 @@
  * pause au survol du texte, au focus clavier, quand la section est à moins de moitié à l'écran ou l'onglet caché.
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
+ *
+ * v1.0.1 : retour à la ligne des titres conservé (converti en <br> avant SplitText).
  *
  * Attributs : [data-parcours] racine (data-parcours-duration = secondes par chapitre, 10 par défaut)
  *  [data-parcours-chapter] ×5 (titre .parcours__title ou citation .parcours__quote, texte .parcours__text,
@@ -42,6 +44,11 @@
     var parts = chapters.map(function (c) {
       var head = q(c, '.parcours__title') || q(c, '.parcours__quote');
       var split = null;
+      // retour à la ligne saisi dans Webflow (« \n ») → vrai saut de ligne, sinon SplitText le perd
+      if (head && head.textContent.indexOf('\n') > -1 && !head.querySelector('br')) {
+        var t = head.textContent.split('\n'); head.textContent = '';
+        t.forEach(function (s, k) { if (k) head.appendChild(document.createElement('br')); head.appendChild(document.createTextNode(s)); });
+      }
       if (head && window.SplitText && !reduce) {
         try { split = new window.SplitText(head, { type: 'lines', mask: 'lines', linesClass: 'parcours__line' }); } catch (e) { split = null; }
       }
@@ -194,7 +201,7 @@
     /* ---------- recalage de l'index au changement de taille ---------- */
     var rz; addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { if (started) layout(cur, false); }, 150); });
 
-    window.InstitutParcours = { version: '1.0.0', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.0.1', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
