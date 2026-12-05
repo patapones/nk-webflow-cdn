@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.8.1 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.8.2 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,8 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.8.2 (Kevin, 06/12) : un filet par intervalle entre deux chiffres : le filet 01-02 reste visible au passage 01 → 02 et suit les chiffres ;
+ *   les intervalles qui s'ouvrent / se referment font grandir / raccourcir leur filet ; ni tracé ni fondu.
  * v1.8.1 (Kevin, 06/12) : filets de l'index sans animation propre (plus de rétraction / tracé) : ils glissent avec les chiffres.
  * v1.8.0 (Kevin, 06/12) : desktop / tablette, retour à l'index de la 1.5 (numéro en cours qui grossit, l'ancien qui rapetisse),
  *   colonne recentrée sur le milieu de la photo à chaque chapitre ; un geste de molette / trackpad / clavier = un chapitre
@@ -158,6 +160,15 @@
       return { pitch: (m ? 22 : 36) * r, small: 8 * r, gapS: (m ? 12 : 28) * r, gapB: (m ? 12 : 29) * r, bigH: big * 0.65,
         big: big, scale: (12 * r) / big, lineLong: 98 * r, lineShort: (m ? 50 : 98) * r };
     }
+    // 1.8.2 : un filet par intervalle entre deux chiffres (desktop / tablette), copies du filet de l'index
+    var gapLines = [];
+    if (idx && (lineA || lineB) && N > 1) {
+      for (var gi = 0; gi < N - 1; gi++) {
+        var gl = (lineA || lineB).cloneNode(false); gl.removeAttribute('data-parcours-line'); gl.setAttribute('data-parcours-gap', String(gi + 1));
+        gl.setAttribute('aria-hidden', 'true'); idx.appendChild(gl); gapLines.push(gl);
+      }
+      gsap.set(gapLines, { autoAlpha: 0, height: 0 });
+    }
     var C_ON = parts[0].head ? getComputedStyle(parts[0].head).color : '#323232';
     var C_OFF = nums[1] ? getComputedStyle(nums[1]).color : '#6e6e6e';
     /* ---------- index « compteur » (Kevin, 05/12) : grand numéro fixe dont seul le chiffre roule, filets fixes au-dessus /
@@ -226,34 +237,33 @@
       if (bigEl) gsap.set(bigEl, { autoAlpha: 0 });
       if (idxTl) idxTl.progress(1);
       function place(j, d) { return { autoAlpha: 1, y: off + pos[j].c - k.big / 2, scale: pos[j].s, color: j === i ? C_ON : C_OFF, duration: d, ease: EASE }; }
-      function lineTo(at) { return { y: off + (at === null ? 0 : at), height: L, autoAlpha: at === null ? 0 : 1 }; }
+      // 1.8.2 (Kevin, 06/12) : un filet par intervalle entre deux chiffres (et non plus « au-dessus / au-dessous du numéro
+      // en cours »). Le filet entre 01 et 02 reste visible de 01 à 02 et suit seulement les chiffres ; celui d'un intervalle
+      // qui s'ouvre (02-03) grandit avec l'espace, celui qui se referme se resserre avec lui. Rien ne se trace, rien ne
+      // s'efface : longueur et position suivent les chiffres dans le même mouvement, donc un filet ne traverse jamais un chiffre.
+      function gapGeo(g) {
+        if (g === i - 1) { var t1 = pos[g].c + k.small / 2 + k.gapS, b1 = pos[i].c - k.bigH / 2 - k.gapB; return { y: off + t1, height: Math.max(0, b1 - t1) }; }
+        if (g === i) { var t2 = pos[i].c + k.bigH / 2 + k.gapB, b2 = pos[g + 1].c - k.small / 2 - k.gapS; return { y: off + t2, height: Math.max(0, b2 - t2) }; }
+        return { y: off + (pos[g].c + pos[g + 1].c) / 2, height: 0 }; // intervalle entre deux petits chiffres : filet fermé, au milieu
+      }
       nums.forEach(function (n, j) { n.classList.toggle('is-current', j === i); });
       shownI = i;
+      gapLines.forEach(function (gl) { gsap.set(gl, { autoAlpha: 1, scaleY: 1 }); });
+      if (lineB) gsap.set(lineB, { autoAlpha: 0 }); if (lineA) gsap.set(lineA, { autoAlpha: 0 });
       if (!anim) {
         nums.forEach(function (n, j) { gsap.set(n, place(j, 0)); });
-        if (lineB) gsap.set(lineB, Object.assign(lineTo(lb), { scaleY: 1 }));
-        if (lineA) gsap.set(lineA, Object.assign(lineTo(la), { scaleY: 1 }));
+        gapLines.forEach(function (gl, g) { gsap.set(gl, gapGeo(g)); });
         gsap.set(idx, { autoAlpha: 1 }); return;
       }
-      // 1.8.1 (Kevin, 06/12) : les filets ne s'animent plus (ni rétraction ni tracé). S'ils glissaient avec les chiffres,
-      // le filet sous le numéro en cours traverserait celui qui devient grand (mesuré : ~0,2 s sur 02) : ils s'effacent
-      // d'un coup bref au départ, les chiffres glissent, puis ils réapparaissent en place quand les chiffres sont posés
       var tl = idxTl = gsap.timeline({ onComplete: function () { idxTl = null; } });
       nums.forEach(function (n, j) { tl.to(n, place(j, 0.85), 0); });
-      function follow(line, at) {
-        var was = gsap.getProperty(line, 'autoAlpha') > 0.5, to = lineTo(at);
-        gsap.set(line, { scaleY: 1 });
-        if (was) tl.to(line, { autoAlpha: 0, duration: 0.15, ease: 'power1.in' }, 0);
-        tl.set(line, { y: to.y, height: to.height }, 0.16);
-        if (at !== null) tl.fromTo(line, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3, ease: 'power1.out', immediateRender: false }, 0.72);
-      }
-      if (lineB) follow(lineB, lb);
-      if (lineA) follow(lineA, la);
+      gapLines.forEach(function (gl, g) { tl.to(gl, Object.assign(gapGeo(g), { duration: 0.85, ease: EASE }), 0); });
     }
     function layout(i, animate, dir) {
       if (!idx) return;
       if (!MOBILE.matches) { layoutGrow(i, animate); return; }
       if (bigEl) gsap.set(bigEl, { autoAlpha: 1 });
+      if (gapLines.length) gsap.set(gapLines, { autoAlpha: 0 });
       var g = geo(i), k = g.k, anim = animate && !reduce && shownI > -1, old = shownI; dir = dir || 1;
       if (idxTl) idxTl.progress(1);
       function smallY(c) { return c - k.big / 2; }
@@ -502,7 +512,7 @@
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }, 150); });
 
-    window.InstitutParcours = { version: '1.8.1', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.8.2', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
