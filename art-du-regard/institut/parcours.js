@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.8.3 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.8.4 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,8 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.8.4 (Kevin, 06/12) : moins de latence à la souris : geste fait pendant un passage mémorisé et joué aussitôt après,
+ *   passage 30 % plus rapide (même chorégraphie), filet du repère rempli pendant le passage.
  * v1.8.3 (Kevin, 06/12) : plus de tremblement à l'entrée / sortie de la section (anticipatePin retiré, élan plafonné au lieu d'être recadré).
  * v1.8.2 (Kevin, 06/12) : un filet par intervalle entre deux chiffres : le filet 01-02 reste visible au passage 01 → 02 et suit les chiffres ;
  *   les intervalles qui s'ouvrent / se referment font grandir / raccourcir leur filet ; ni tracé ni fondu.
@@ -67,7 +69,7 @@
     var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     var MOBILE = matchMedia('(max-width: 479px)');
     var DUR = parseFloat(root.getAttribute('data-parcours-duration')) || 10;
-    var EASE = 'power3.inOut';
+    var EASE = 'power3.inOut', SPEED = 1.3;
     var cur = 0, busy = null, started = false;
 
     function q(c, s) { return c.querySelector(s); }
@@ -313,18 +315,18 @@
     function startTimer() {
       if (timer) timer.kill(); timer = null;
       var r = rail(cur);
-      if (st) { drawRail(cur); return; } // 1.8.0 : défilement par chapitre → le filet se dessine à l'arrivée
+      if (st) { var r1 = rail(cur); if (r1 && !gsap.isTweening(r1) && parseFloat(gsap.getProperty(r1, 'backgroundSize')) < 1) drawRail(cur); return; } // filet du 01 au premier passage
       if (reduce || !started) { if (r) gsap.set(r, { backgroundSize: '0% 100%' }); return; }
       // minuteur = filet du repère « Chapitre 0X » : rail gris qui se remplit de noir (Kevin, 05/12) ; filets de l'index entiers
       timer = gsap.timeline({ paused: isPaused(), onComplete: function () { go(cur + 1, 1, true); } });
       if (r) timer.fromTo(r, { backgroundSize: '0% 100%' }, { backgroundSize: '100% 100%', duration: DUR, ease: 'none' });
       else timer.to({}, { duration: DUR });
     }
-    function drawRail(i) {
+    function drawRail(i, d) {
       parts.forEach(function (pt, j) { var rr = rail(j); if (rr && j !== i) { gsap.killTweensOf(rr); gsap.set(rr, { backgroundSize: '0% 100%' }); } });
       var r0 = rail(i); if (!r0) return;
       if (reduce) { gsap.set(r0, { backgroundSize: '100% 100%' }); return; }
-      gsap.fromTo(r0, { backgroundSize: '0% 100%' }, { backgroundSize: '100% 100%', duration: 0.9, ease: 'power2.inOut', overwrite: true });
+      gsap.fromTo(r0, { backgroundSize: '0% 100%' }, { backgroundSize: '100% 100%', duration: d || 0.9, ease: d ? 'power1.inOut' : 'power2.inOut', overwrite: true });
     }
     function syncTimer() { if (timer) { if (isPaused()) timer.pause(); else timer.resume(); } }
 
@@ -366,6 +368,10 @@
       if (b.tlines.length) tl.to(b.tlines, { yPercent: 0, duration: 0.8, ease: 'power3.out', stagger: 0.045 }, 0.7);
       else if (b.text) tl.to(b.text, { autoAlpha: 1, duration: 0.85 }, 0.65);
       tl.to(b.rolls, { yPercent: 0, duration: 0.7, ease: 'power3.out', stagger: 0.06 }, 0.45);
+      // 1.8.4 (Kevin, 06/12 : « temps de latence à la souris ») : même chorégraphie, 30 % plus rapide ; le filet du repère
+      // se remplit pendant le passage (et non plus après), au même rythme
+      tl.timeScale(SPEED);
+      if (st) drawRail(n, tl.duration() / SPEED);
     }
 
     /* ---------- premier passage à l'écran : dévoilement du chapitre 1, puis minuteur ---------- */
@@ -444,7 +450,7 @@
       n = Math.max(0, Math.min(N, n));
       var y = n >= N ? st.end + 2 : (fromEnd ? st.end - 4 : st.start + (n + 0.02) * seg()); // après le 05 : section suivante
       var fired = false; function end() { if (!fired) { fired = true; if (done) done(); } }
-      if (window.NK && NK.lenis) NK.lenis.scrollTo(y, { duration: 1.1, onComplete: end }); else scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' });
+      if (window.NK && NK.lenis) NK.lenis.scrollTo(y, { duration: 0.9, onComplete: end }); else scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' });
       setTimeout(end, 1500); // filet de sécurité (défilement interrompu)
     }
 
@@ -452,15 +458,19 @@
        Dans la section, un geste de molette / trackpad (ou une touche) = un chapitre. Pendant le passage, les gestes sont
        avalés (jamais rendus au navigateur) ; la fin d'inertie du trackpad et une molette qui tourne encore sont ignorées
        jusqu'à une pause (220 ms) ou un nouvel élan. Avant le 01 : la page remonte ; après le 05 : section suivante. */
-    var stepLock = false, stepScrolling = false, lastWheel = 0, lastAbs = 0, acc = 0;
+    var stepLock = false, stepScrolling = false, lastWheel = 0, lastAbs = 0, acc = 0, pending = 0, stepT0 = 0;
     function stepTo(n, fromEnd) {
-      stepLock = true; acc = 0;
+      stepLock = true; acc = 0; stepT0 = performance.now();
       // le chapitre part tout de suite (pas d'attente du défilement) ; le défilement suit en arrière-plan
       if (n >= 0 && n < N && n !== cur && started) go(n, n > cur ? 1 : -1);
       stepScrolling = true; goScroll(n, fromEnd, function () { stepScrolling = false; });
       var t0 = performance.now();
       // verrou levé quand le passage est fini (≈ 1,6 s après le geste) et le défilement arrivé
-      (function wait() { if (busy || stepScrolling || performance.now() - t0 < 700) setTimeout(wait, 50); else stepLock = false; })();
+      (function wait() {
+        if (busy || stepScrolling || performance.now() - t0 < 700) { setTimeout(wait, 50); return; }
+        stepLock = false;
+        if (pending) { var pd = pending; pending = 0; if (inSection()) stepDir(pd); } // geste fait pendant le passage : joué tout de suite
+      })();
     }
     function stepDir(dir) {
       if (dir > 0 && cur >= N - 1) { stepTo(N); return; }
@@ -471,12 +481,13 @@
       if (!inSection() || e.ctrlKey) return;
       var dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
       if (Math.abs(dy) < Math.abs(e.deltaX)) return;
-      var now = performance.now(), abs = Math.abs(dy), tail = now - lastWheel < 220 && abs <= lastAbs * 1.15;
+      var now = performance.now(), abs = Math.abs(dy), tail = now - lastWheel < 220 && !(abs > lastAbs * 1.6 && abs > 20); // même geste, sauf nouvel élan franc (trackpad)
       lastWheel = now; lastAbs = abs;
       var dir = dy > 0 ? 1 : -1;
       if (!stepLock && dir < 0 && cur <= 0) return; // avant le 01 : la page remonte normalement
       e.preventDefault(); e.stopImmediatePropagation(); // Lenis ne reçoit pas le geste
-      if (stepLock || tail) return;
+      if (tail) return;
+      if (stepLock) { if (now - stepT0 > 250) pending = dir; return; } // 1.8.4 : mémorisé, plus jamais perdu (pas le geste qui vient de lancer le pas)
       acc += dy; if (Math.abs(acc) < 12) return;
       stepDir(dir);
     }, { capture: true, passive: false });
@@ -489,7 +500,7 @@
       if (!dir) return;
       if (!stepLock && dir < 0 && cur <= 0) return;
       e.preventDefault();
-      if (!stepLock) stepDir(dir);
+      if (!stepLock) stepDir(dir); else pending = dir;
     }, true);
 
     /* ---------- pauses (minuteur de secours seulement) : survol du texte, focus clavier ---------- */
@@ -521,7 +532,7 @@
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }, 150); });
 
-    window.InstitutParcours = { version: '1.8.3', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.8.4', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
