@@ -1,5 +1,5 @@
 /*!
- * RealisationsPage v1.0.0 (05/12/2026) · page /realisations (L'Art du Regard) · module NK Studio créa
+ * RealisationsPage v1.1.0 (05/12/2026) · page /realisations (L'Art du Regard) · module NK Studio créa
  * D'après la démo validée par Kevin (/demo-realisations, CDN v0.6.1 : realisations-proto.js, realisations-courbure.js,
  * realisations-vol.js, survol de realisations-donnees-survol.js). Montage : ArtDuRegard/13-webflow/realisations-page-montage.md.
  *
@@ -12,8 +12,11 @@
  *                      › [data-rl-name] [data-rl-hint] [data-rl-actions] (1er lien = « Découvrir le soin », reçoit l'adresse de la fiche).
  *  [data-rl-compare]   gabarit caché du comparateur : [data-rl-avant], [data-rl-handle], [data-rl-label] ×2, cloné à l'ouverture.
  *
- * Différences avec la démo (décisions de Kevin, 05/12) : footer sous la galerie, donc la molette verticale fait défiler la PAGE ;
- * le carrousel se pilote au glisser (souris, doigt), au trackpad horizontal, à Maj + molette et au clavier (flèches).
+ * Footer sous la galerie (Kevin, 05/12) : l'écran [data-rl-screen] (en-tête + bande + filtres, 100svh comme la démo) est épinglé
+ * (ScrollTrigger + Lenis du site) ; pendant l'épinglage, la molette / le doigt font tourner le carrousel comme dans la démo,
+ * puis la page descend au footer. Glisser (souris, doigt), trackpad horizontal et flèches du clavier en plus.
+ * v1.1.0 (05/12, vidéo de Kevin) : écran épinglé (molette = carrousel) ; photo « après » visible à l'ouverture (le WebGL de la bande
+ * la cachait) ; plans WebGL remesurés quand la bande bouge dans la page ; barre de filtres sans barre de défilement.
  * Sans photo avant : la photo s'agrandit sans comparateur (aide « Glissez pour comparer » masquée).
  * WebGL (courbure au défilement + tourné de page au vol) : curtains.js 8.1.6 chargé avant ce module ; sinon, effets HTML seuls.
  */
@@ -73,6 +76,10 @@
     }
     (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () { dotTo(dotBtn, false); });
 
+    // photo WebGL prête : la photo HTML de la carte se cache (et réapparaît quand la carte quitte la bande)
+    function glShow(el, on) { var m = el.querySelector('[data-rl-media]'), im = m && m.querySelector('img'); if (!m) return;
+      el.__gl = on; m.style.backgroundColor = on ? 'transparent' : ''; if (im) im.style.opacity = on ? '0' : ''; }
+
     /* ---------- Courbure WebGL des photos selon la vitesse (realisations-courbure.js 0.1.5) ---------- */
     var gl = (function () {
       if (!window.Curtains || !window.Plane || reduce) return null;
@@ -87,8 +94,7 @@
         'vT=(uTexMatrix*vec4(aTextureCoord,0.,1.)).xy;vT=(vT-.5)/1.06+.5;}';
       var FS = 'precision mediump float;varying vec2 vT;uniform sampler2D uTex;uniform float uO;void main(){vec4 c=texture2D(uTex,vT);float a=c.a*uO;gl_FragColor=vec4(c.rgb*a,a);}';
       var planes = [], d = 0, sz;
-      function show(el, on) { var m = el.querySelector('[data-rl-media]'), im = m && m.querySelector('img'); if (!m) return;
-        el.__gl = on; m.style.backgroundColor = on ? 'transparent' : ''; if (im) im.style.opacity = on ? '0' : ''; }
+      var show = glShow;
       function build(els) {
         planes.forEach(function (p) { try { p.textures.forEach(function (t) { t._dispose(true); }); p.remove(); } catch (e) {} }); planes = [];
         if (failed) return;
@@ -99,13 +105,15 @@
             drawCheckMargins: { top: 0, right: 200, bottom: 0, left: 200 },
             uniforms: { d: { name: 'uD', type: '1f', value: 0 }, o: { name: 'uO', type: '1f', value: 0 } } });
           p.__el = el; p.__m = m;
-          p.onReady(function () { show(el, true); sz = 0; });
+          p.onReady(function () { el.__glReady = true; if (G.contains(m)) show(el, true); sz = 0; });
           planes.push(p);
         });
       }
       function frame(v) {
         if (failed) return;
-        var z = box.clientWidth + 'x' + box.clientHeight;
+        // taille OU position de la bande changée (page qui défile, épinglage) : curtains remesure sa toile et ses plans,
+        // sinon les photos WebGL restent à l'ancienne place et les cartes paraissent vides (bug vu dans la vidéo de Kevin, 05/12)
+        var br = box.getBoundingClientRect(), z = box.clientWidth + 'x' + box.clientHeight + '@' + Math.round(br.left) + ',' + Math.round(br.top);
         if (z !== sz) { // mesure sans les animations en cours (sinon le plan garde la taille réduite)
           sz = z; var ms = [].slice.call(G.querySelectorAll('[data-rl-media]')), keep = ms.map(function (m) { return m.style.transform; });
           ms.forEach(function (m) { m.style.transform = 'none'; }); cur.resize(); ms.forEach(function (m, i) { m.style.transform = keep[i]; });
@@ -166,12 +174,21 @@
       onPress: function () { dragged = false; },
       onDrag: function (e) { if (locked || e.axis === 'y') return; dragged = true; G.classList.add('is-drag'); L -= e.deltaX; R -= e.deltaX; },
       onDragEnd: function (e) { G.classList.remove('is-drag'); if (!locked && e.axis !== 'y') L -= e.velocityX * .3; setTimeout(function () { dragged = false; }); } });
-    // molette : la page défile (footer) ; le carrousel prend le défilement horizontal (trackpad) et Maj + molette
+    // Molette = carrousel, comme la démo : l'écran (en-tête + bande + filtres) est épinglé et le défilement vertical
+    // de la page (Lenis) fait tourner le carrousel ; après PIN écrans, l'épinglage se relâche et la page descend au footer.
+    var SCR = document.querySelector('[data-rl-screen]'), PIN = 5, SPEED = 2, lastY = null;
+    if (SCR && window.ScrollTrigger) {
+      gsap.registerPlugin(ScrollTrigger);
+      ScrollTrigger.create({ trigger: SCR, start: 'top top', end: function () { return '+=' + Math.round(innerHeight * PIN); },
+        pin: true, pinSpacing: true, anticipatePin: 1, invalidateOnRefresh: true,
+        onUpdate: function (self) { var y = self.scroll(); if (lastY !== null && !open && !locked) L += (y - lastY) * SPEED; lastY = y; } });
+    }
+    // trackpad : le glissé horizontal fait tourner le carrousel sans faire défiler la page
     G.addEventListener('wheel', function (e) {
-      if (open || locked) return;
-      var dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
-      if (!dx) return; e.preventDefault(); e.stopPropagation(); L += dx * 2;
+      if (open || locked || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      e.preventDefault(); e.stopPropagation(); L += e.deltaX * SPEED;
     }, { passive: false });
+    F.style.scrollbarWidth = 'none'; // barre de filtres défilante sans barre grise (tablette / mobile)
     G.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') { L += STEP; e.preventDefault(); } if (e.key === 'ArrowLeft') { L -= STEP; e.preventDefault(); } });
     addEventListener('resize', function () { dotTo(dotBtn, false); if (!open) { measure(); place(); } });
 
@@ -292,6 +309,7 @@
       if (open || locked) return; open = c; locked = true; B = 1; place();
       window.NK && NK.stopScroll && NK.stopScroll('realisations');
       var inner = c.el.querySelector('[data-rl-inner]'); stageSize(); vol && vol.prep(inner.querySelector('[data-rl-media]'));
+      glShow(c.el, false); // hors de la bande, c'est la photo HTML qui s'affiche (la courbure WebGL ne la suit pas)
       NAME.textContent = c.it.cat; HINT.style.display = c.it.before ? '' : 'none';
       if (GO) { GO.setAttribute('href', c.it.href); GO.setAttribute('aria-label', 'Découvrir le soin ' + c.it.cat); }
       O.classList.add('is-open'); O.setAttribute('aria-label', (c.it.before ? 'Avant / après : ' : 'Réalisation : ') + c.it.cat);
@@ -316,6 +334,7 @@
         extra.forEach(function (e) { e.remove(); }); extra = []; inner.onpointerdown = inner.onpointermove = inner.onpointerup = null;
         measure(); place();
         fly(inner, inner.getBoundingClientRect(), c.el.getBoundingClientRect(), c.el, function () {
+          if (c.el.__glReady) glShow(c.el, true); // de retour dans la bande : la photo WebGL reprend la main
           open = null; locked = false; O.classList.remove('is-open'); quiet = true; c.el.focus({ preventScroll: true }); quiet = false;
           window.NK && NK.startScroll && NK.startScroll('realisations');
           gsap.fromTo(labels, { yPercent: 100 }, { yPercent: 0, duration: .4, ease: 'power2.out', force3D: false });
@@ -332,7 +351,7 @@
     build(ITEMS); place();
     gsap.from(photos(visible()), { opacity: 0, scale: .88, yPercent: 3.5, duration: .9, ease: 'power3.out', stagger: .07, delay: .1 });
     gsap.fromTo(titles(cards), { yPercent: 100 }, { yPercent: 0, duration: .4, ease: 'power2.out', delay: .1, force3D: false });
-    window.RealisationsPage = { version: '1.0.0', items: ITEMS.length, webgl: !!gl, vol: !!vol };
+    window.RealisationsPage = { version: '1.1.0', items: ITEMS.length, webgl: !!gl, vol: !!vol };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
