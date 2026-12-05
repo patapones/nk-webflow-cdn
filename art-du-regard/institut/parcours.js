@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.5.0 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.5.1 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,7 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.5.1 : mobile, index calé en haut de la photo pour tous les chapitres (maquette).
  * v1.5.0 : mobile plein écran immersif (option 2 de Kevin) : écran 100svh épinglé tout en haut, menu du haut et barre du bas
  *   effacés pendant la section, mise en page de la maquette (plus de remontée forcée) ; texte toujours sous son titre.
  * v1.4.3 : mobile, texte toujours sous son titre, index réduit à la hauteur de la photo (petits téléphones).
@@ -155,7 +156,7 @@
         }
         if (j > i) { pos[j] = { c: y + k.small / 2, s: k.scale }; y += (j < N - 1) ? k.pitch : k.small; }
       }
-      var off = -y / 2, anim = animate && !reduce;
+      var off = MOBILE.matches ? 0 : -y / 2, anim = animate && !reduce; // mobile : index calé en haut de la photo (maquette)
       var room = MOBILE.matches && parts[i].media ? parts[i].media.getBoundingClientRect().height : 0;
       gsap.set(idx, { scale: room && y > room ? room / y : 1, transformOrigin: '50% 0%' });
       if (idxTl) idxTl.progress(1);
@@ -322,7 +323,7 @@
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }, 150); });
 
-    window.InstitutParcours = { version: '1.5.0', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.5.1', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
