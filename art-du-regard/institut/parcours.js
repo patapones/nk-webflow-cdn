@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.0.1 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.0.2 (05/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -7,11 +7,12 @@
  *  - photo : la nouvelle se dévoile par-dessus l'ancienne (de bas en haut, de haut en bas en arrière) et se pose (1.06 → 1) ;
  *  - titre / citation : lignes en masque (l'ancien monte et sort, le nouveau arrive par en dessous) ;
  *  - texte : fondu montant ; repère « Chapitre 0X » : fondu ; index : le grand numéro glisse, les traits suivent.
- * Passage automatique comme les Étapes (Kevin) : minuteur visible (le trait sous le numéro en cours se dessine),
+ * Passage automatique comme les Étapes (Kevin) : minuteur (filets toujours entiers),
  * pause au survol du texte, au focus clavier, quand la section est à moins de moitié à l'écran ou l'onglet caché.
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.0.2 : filets de l'index toujours entiers (plus de trait-minuteur qui se vide et se redessine), demande de Kevin.
  * v1.0.1 : retour à la ligne des titres conservé (converti en <br> avant SplitText).
  *
  * Attributs : [data-parcours] racine (data-parcours-duration = secondes par chapitre, 10 par défaut)
@@ -104,10 +105,9 @@
     function startTimer() {
       if (timer) timer.kill(); timer = null;
       if (reduce || !started) return;
-      var bar = cur < N - 1 ? lineA : lineB;
-      if (bar) gsap.set(bar, { transformOrigin: '50% 0%', scaleY: cur < N - 1 ? 0 : 1 });
-      timer = gsap.timeline({ paused: isPaused(), onComplete: function () { go(cur + 1, 1, true); } });
-      if (bar && cur < N - 1) timer.to(bar, { scaleY: 1, duration: DUR, ease: 'none' }); else timer.to({}, { duration: DUR });
+      // les filets de l'index restent toujours entiers (Kevin, 05/12) : minuteur sans trait qui se dessine
+      timer = gsap.delayedCall(DUR, function () { go(cur + 1, 1, true); });
+      if (isPaused()) timer.pause();
     }
     function syncTimer() { if (timer) { if (isPaused()) timer.pause(); else timer.resume(); } }
 
@@ -120,7 +120,6 @@
       b.el.removeAttribute('inert'); b.el.setAttribute('aria-hidden', 'false');
       a.el.setAttribute('inert', ''); a.el.setAttribute('aria-hidden', 'true');
       layout(n, true);
-      if (lineA) gsap.to(lineA, { scaleY: 0, transformOrigin: "50% 100%", duration: 0.5, ease: EASE });
       if (reduce) {
         gsap.set(a.el, { autoAlpha: 0, zIndex: 1 }); gsap.set(b.el, { autoAlpha: 1, zIndex: 2 });
         startTimer(); return;
@@ -201,7 +200,7 @@
     /* ---------- recalage de l'index au changement de taille ---------- */
     var rz; addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { if (started) layout(cur, false); }, 150); });
 
-    window.InstitutParcours = { version: '1.0.1', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.0.2', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
