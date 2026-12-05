@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.8.2 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.8.3 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,7 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.8.3 (Kevin, 06/12) : plus de tremblement à l'entrée / sortie de la section (anticipatePin retiré, élan plafonné au lieu d'être recadré).
  * v1.8.2 (Kevin, 06/12) : un filet par intervalle entre deux chiffres : le filet 01-02 reste visible au passage 01 → 02 et suit les chiffres ;
  *   les intervalles qui s'ouvrent / se referment font grandir / raccourcir leur filet ; ni tracé ni fondu.
  * v1.8.1 (Kevin, 06/12) : filets de l'index sans animation propre (plus de rétraction / tracé) : ils glissent avec les chiffres.
@@ -391,16 +392,24 @@
     var ST = window.ScrollTrigger, st = null, TABLET = matchMedia('(max-width: 991px)');
     var FINE = matchMedia('(pointer: fine)');
     function snapOk(self) { return !reduce && FINE.matches && !MOBILE.matches && Math.abs(self.getVelocity()) > 50; }
+    function capMomentum(dir) {
+      var L = window.NK && NK.lenis; if (!L || !st) return;
+      var t = L.targetScroll, cur0 = L.animatedScroll != null ? L.animatedScroll : scrollY;
+      if (dir > 0) { var lim = st.start + seg() * 0.45; if (t > lim) L.scrollTo(Math.max(lim, cur0)); }
+      else { var lim2 = st.end - seg() * 0.45; if (t < lim2) L.scrollTo(Math.min(lim2, cur0)); }
+    }
     function headH() { return MOBILE.matches ? 0 : (TABLET.matches ? 4 : 5.5) * rem(); }
     function seg() { return Math.max(innerHeight * 0.85, 400); }
     if (ST) {
       if (gsap.registerPlugin) gsap.registerPlugin(ST);
       st = ST.create({
-        trigger: root, pin: true, pinSpacing: true, anticipatePin: 1, invalidateOnRefresh: true,
+        trigger: root, pin: true, pinSpacing: true, invalidateOnRefresh: true, // 1.8.3 : plus d'anticipatePin (épinglage en avance puis décroché : tremblement à l'entrée avec Lenis)
         start: function () { return 'top top+=' + headH(); },
         end: function () { return '+=' + seg() * N; },
         // 1.8.0 : en entrant avec de l'élan (molette / trackpad), on cale sur le 01 (ou le 05 en remontant) : l'élan ne traverse plus les chapitres
-        onEnter: function (self) { firstReveal(); if (snapOk(self)) stepTo(0); }, onEnterBack: function (self) { firstReveal(); if (snapOk(self)) stepTo(N - 1, true); },
+        // 1.8.3 : l'élan n'est plus recadré en arrière (secousse) : il est seulement plafonné pour finir en douceur dans le 01
+        // (ou le 05 en remontant), sans jamais faire reculer la page
+        onEnter: function (self) { firstReveal(); if (snapOk(self)) capMomentum(1); }, onEnterBack: function (self) { firstReveal(); if (snapOk(self)) capMomentum(-1); },
         onToggle: function (self) { immersive(self.isActive); },
         onUpdate: function (self) {
           if (!started) return;
@@ -512,7 +521,7 @@
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }, 150); });
 
-    window.InstitutParcours = { version: '1.8.2', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.8.3', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
