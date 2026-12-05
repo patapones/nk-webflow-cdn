@@ -388,7 +388,7 @@
         onUpdate: function (self) {
           if (!started) return;
           var f = self.progress * N, n = Math.min(N - 1, Math.floor(f));
-          if (n !== cur) go(n, n > cur ? 1 : -1);
+          if (n !== cur && !stepScrolling) go(n, n > cur ? 1 : -1); // pendant un pas, le chapitre est déjà lancé
         }
       });
       paused.view = true; // pas de minuteur : c'est le défilement qui fait avancer
@@ -413,22 +413,28 @@
       });
     }
     MOBILE.addEventListener && MOBILE.addEventListener('change', function () { immersive(st && st.isActive); });
-    function goScroll(n, fromEnd) { // Précédent / Suivant, glisser : défile jusqu'au chapitre (le défilement déclenche le passage)
-      if (!st) { go((n + N) % N); return; }
+    function goScroll(n, fromEnd, done) { // Précédent / Suivant, glisser : défile jusqu'au chapitre (le défilement déclenche le passage)
+      if (!st) { go((n + N) % N); if (done) done(); return; }
       n = Math.max(0, Math.min(N, n));
       var y = n >= N ? st.end + 2 : (fromEnd ? st.end - 4 : st.start + (n + 0.02) * seg()); // après le 05 : section suivante
-      if (window.NK && NK.lenis) NK.lenis.scrollTo(y, { duration: 1.1 }); else scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' });
+      var fired = false; function end() { if (!fired) { fired = true; if (done) done(); } }
+      if (window.NK && NK.lenis) NK.lenis.scrollTo(y, { duration: 1.1, onComplete: end }); else scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' });
+      setTimeout(end, 1500); // filet de sécurité (défilement interrompu)
     }
 
     /* ---------- 1.8.0 (Kevin, 06/12 : « à la souris, les chapitres passent trop vite, on peut en sauter un ») ----------
        Dans la section, un geste de molette / trackpad (ou une touche) = un chapitre. Pendant le passage, les gestes sont
        avalés (jamais rendus au navigateur) ; la fin d'inertie du trackpad et une molette qui tourne encore sont ignorées
        jusqu'à une pause (220 ms) ou un nouvel élan. Avant le 01 : la page remonte ; après le 05 : section suivante. */
-    var stepLock = false, lastWheel = 0, lastAbs = 0, acc = 0;
+    var stepLock = false, stepScrolling = false, lastWheel = 0, lastAbs = 0, acc = 0;
     function stepTo(n, fromEnd) {
-      stepLock = true; acc = 0; goScroll(n, fromEnd);
+      stepLock = true; acc = 0;
+      // le chapitre part tout de suite (pas d'attente du défilement) ; le défilement suit en arrière-plan
+      if (n >= 0 && n < N && n !== cur && started) go(n, n > cur ? 1 : -1);
+      stepScrolling = true; goScroll(n, fromEnd, function () { stepScrolling = false; });
       var t0 = performance.now();
-      (function wait() { if (busy || performance.now() - t0 < 1150) setTimeout(wait, 60); else stepLock = false; })();
+      // verrou levé quand le passage est fini (≈ 1,6 s après le geste) et le défilement arrivé
+      (function wait() { if (busy || stepScrolling || performance.now() - t0 < 700) setTimeout(wait, 50); else stepLock = false; })();
     }
     function stepDir(dir) {
       if (dir > 0 && cur >= N - 1) { stepTo(N); return; }
