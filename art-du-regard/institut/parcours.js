@@ -593,11 +593,24 @@
     }
     addEventListener('resize', function () { if (!rzRaf) rzRaf = requestAnimationFrame(function () { rzRaf = 0; liveResize(); }); });
     /* ---------- recalage de l'index au changement de taille ---------- */
-    var rz, lastW = innerWidth; addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () {
+    var rz, lastW = innerWidth, textW = 0;
+    function resync(force) {
       if (busy) busy.progress(1);
-      if (innerWidth !== lastW) { lastW = innerWidth; parts.forEach(function (pt, i) { splitPart(pt); if (i !== cur) gsap.set(pt.lines.concat(pt.tlines), { yPercent: 0 }); }); }
+      var tw = parts[0] && parts[0].text ? parts[0].text.getBoundingClientRect().width : 0;
+      if (force || innerWidth !== lastW || Math.abs(tw - textW) > 0.5) { lastW = innerWidth; textW = tw; parts.forEach(function (pt, i) { splitPart(pt); if (i !== cur) gsap.set(pt.lines.concat(pt.tlines), { yPercent: 0 }); }); }
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
-    }, 150); });
+    }
+    addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(resync, 150); });
+    // 1.8.8 : la largeur du texte peut changer sans que la fenêtre change (barre de défilement, police arrivée tard) :
+    // les lignes découpées se recoupaient (mot seul sur sa ligne) → on redécoupe dès que la largeur réelle du texte change
+    if (window.ResizeObserver && parts[0] && parts[0].text) {
+      textW = parts[0].text.getBoundingClientRect().width;
+      new ResizeObserver(function () {
+        var tw = parts[0].text.getBoundingClientRect().width;
+        if (Math.abs(tw - textW) > 0.5) { clearTimeout(rz); rz = setTimeout(resync, 150); }
+      }).observe(parts[0].text);
+    }
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { clearTimeout(rz); rz = setTimeout(function () { resync(true); }, 150); });
 
     window.InstitutParcours = { version: '1.8.8', chapters: N, go: function (n) { go(n - 1); } };
   }
