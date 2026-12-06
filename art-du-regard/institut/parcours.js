@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.8.8 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.9.0 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,8 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.9.0 (Kevin, 06/12) : mobile = bande horizontale photo + récit (10 écrans) qui suit le défilement et se cale sur
+ *   l'écran le plus proche ; filet de progression ; hauteur en dvh suivie (barre du navigateur repliée, tablette et mobile).
  * v1.8.8 (Kevin, 06/12) : desktop, texte toujours 4,5rem sous son titre (même écart à chaque chapitre, comme le 05) ;
  *   découpage en lignes après chargement des polices (plus de lignes cassées au rechargement).
  * v1.8.7 (Kevin, 06/12) : tablette au doigt : un glissement vertical = un chapitre (mêmes règles qu'à la molette), glisser
@@ -127,6 +129,14 @@
 
     /* ---------- mobile : si le chapitre le plus long dépasse sur Précédent / Suivant, tout le bloc remonte d'autant
        (bande, photo, repère, titre, texte), la photo raccourcit ; réglé par --parcours-lift (styles du palier Mobile) ---------- */
+    /* ---------- 1.9.0 (Kevin, 06/12) : mobile = bande horizontale de 10 écrans (photo 01, récit 01, photo 02…) qui suit le
+       défilement en continu et se cale sur l'écran le plus proche au relâchement ; plus de problème de hauteur ---------- */
+    var chaptersEl = root.querySelector('.parcours__chapters'), P = N * 2, trackTo = null, hzState = null;
+    function hzOn() { return MOBILE.matches && !!chaptersEl && !!window.ScrollTrigger; }
+    var progEl = document.createElement('div'), progFill = document.createElement('div');
+    progEl.className = 'parcours__progress'; progFill.className = 'parcours__progress-fill';
+    progEl.setAttribute('aria-hidden', 'true'); progEl.appendChild(progFill); root.appendChild(progEl);
+    gsap.set(progFill, { scaleX: 0 });
     function fit() {
       root.style.setProperty('--parcours-lift', '0px');
       parts.forEach(function (pt) { if (pt.text) pt.text.style.top = ''; });
@@ -141,6 +151,14 @@
         return;
       }
       if (!MOBILE.matches) return;
+      if (hzOn()) { // 1.9.0 : mobile horizontal, un écran pour le récit : texte 1,5rem sous son titre, sans remontée
+        var rt1 = root.getBoundingClientRect().top;
+        parts.forEach(function (pt) {
+          if (pt.text && pt.head && pt.head.classList.contains('parcours__title'))
+            pt.text.style.top = Math.round(pt.head.getBoundingClientRect().bottom - rt1 + 1.5 * rem()) + 'px';
+        });
+        return;
+      }
       var gap = 1.25 * rem();
       function pass() { // texte toujours sous son titre (titres sur 1 ou 2 lignes), puis hauteur nécessaire
         var top = root.getBoundingClientRect().top, need = 0;
@@ -282,6 +300,7 @@
     function layout(i, animate, dir) {
       if (!idx) return;
       if (!MOBILE.matches) { layoutGrow(i, animate); return; }
+      if (hzOn()) { gsap.set(idx, { autoAlpha: 0 }); return; }
       if (bigEl) gsap.set(bigEl, { autoAlpha: 1 });
       if (gapLines.length) gsap.set(gapLines, { autoAlpha: 0 });
       var g = geo(i), k = g.k, anim = animate && !reduce && shownI > -1, old = shownI; dir = dir || 1;
@@ -398,7 +417,9 @@
     if (!reduce) { gsap.set(p0.lines.concat(p0.tlines), { yPercent: 135 }); gsap.set(p0.rolls, { yPercent: 100 }); if (p0.text && !p0.tlines.length) gsap.set(p0.text, { autoAlpha: 0 }); if (p0.media) gsap.set(p0.media, { clipPath: 'inset(100% 0% 0% 0%)' }); }
     gsap.set(idx, { autoAlpha: 0 });
     function firstReveal() {
-      if (started) return; started = true; layout(0, false);
+      if (started) return; started = true;
+      if (hzOn()) { setMode(); applyHz(st ? st.progress : 0, true); return; }
+      layout(0, false);
       // 1.8.5 : page arrivée directement au milieu de la section (rechargement, lien, saut) : on se cale sur le chapitre du
       // défilement au lieu de rester au 01 (sinon le geste suivant ramenait en arrière)
       var n0 = st && st.isActive ? Math.min(N - 1, Math.floor(st.progress * N)) : 0;
@@ -416,6 +437,35 @@
     /* ---------- défilement : section épinglée, chaque chapitre = une portion du défilement (Kevin, 05/12) ----------
        Le défilement déclenche le passage (animation jouée en entier) ; le filet du repère « Chapitre 0X » montre l'avancée
        dans le chapitre ; après le chapitre 05, la section se libère et la page continue. Sans ScrollTrigger : minuteur. */
+    function applyHz(p, now) {
+      var w = root.getBoundingClientRect().width, pos = p * (P - 1);
+      if (!trackTo) trackTo = gsap.quickTo(chaptersEl, 'x', { duration: 0.35, ease: 'power3.out' });
+      if (now) gsap.set(chaptersEl, { x: -pos * w }); else trackTo(-pos * w);
+      gsap.set(progFill, { scaleX: p });
+      // léger décalage de la photo dans son cadre (profondeur) : elle glisse moins vite que la bande
+      parts.forEach(function (pt, i) { if (pt.img) gsap.set(pt.img, { xPercent: Math.max(-1, Math.min(1, pos - 2 * i)) * 8 }); });
+      cur = Math.min(N - 1, Math.max(0, Math.floor((pos + 0.5) / 2)));
+    }
+    function setMode() {
+      var on = hzOn();
+      if (hzState === on) return; hzState = on;
+      if (on) {
+        chapters.forEach(function (c) { gsap.set(c, { autoAlpha: 1, zIndex: 1 }); c.removeAttribute('inert'); c.setAttribute('aria-hidden', 'false'); });
+        parts.forEach(function (pt) {
+          gsap.set(pt.lines.concat(pt.tlines), { yPercent: 0 }); if (pt.text) gsap.set(pt.text, { autoAlpha: 1 });
+          gsap.set(pt.rolls, { yPercent: 0 }); gsap.set(pt.fixed, { autoAlpha: 1 });
+          if (pt.media) gsap.set(pt.media, { clipPath: 'inset(0% 0% 0% 0%)' }); if (pt.img) gsap.set(pt.img, { scale: 1.12 });
+          var r = rail(parts.indexOf(pt)); if (r) gsap.set(r, { backgroundSize: '100% 100%' });
+        });
+        if (idx) gsap.set(idx, { autoAlpha: 0 });
+      } else {
+        gsap.set(chaptersEl, { x: 0 });
+        chapters.forEach(function (c, i) { gsap.set(c, { autoAlpha: i === cur ? 1 : 0, zIndex: i === cur ? 2 : 1 }); c.setAttribute('aria-hidden', i === cur ? 'false' : 'true'); if (i !== cur) c.setAttribute('inert', ''); else c.removeAttribute('inert'); });
+        parts.forEach(function (pt) { if (pt.img) gsap.set(pt.img, { scale: 1, xPercent: 0 }); });
+        if (idx) gsap.set(idx, { autoAlpha: 1 }); if (started) layout(cur, false);
+      }
+      fit();
+    }
     var ST = window.ScrollTrigger, st = null, TABLET = matchMedia('(max-width: 991px)');
     var FINE = matchMedia('(pointer: fine)');
     function snapOk(self) { return !reduce && FINE.matches && !MOBILE.matches && Math.abs(self.getVelocity()) > 50; }
@@ -433,21 +483,29 @@
       st = ST.create({
         trigger: root, pin: true, pinSpacing: true, invalidateOnRefresh: true, // 1.8.3 : plus d'anticipatePin (épinglage en avance puis décroché : tremblement à l'entrée avec Lenis)
         start: function () { return 'top top+=' + headH(); },
-        end: function () { return '+=' + seg() * N; },
+        end: function () { return '+=' + (hzOn() ? (P - 1) * Math.max(innerHeight * 0.6, 360) : seg() * N); },
         // 1.8.0 : en entrant avec de l'élan (molette / trackpad), on cale sur le 01 (ou le 05 en remontant) : l'élan ne traverse plus les chapitres
         // 1.8.3 : l'élan n'est plus recadré en arrière (secousse) : il est seulement plafonné pour finir en douceur dans le 01
         // (ou le 05 en remontant), sans jamais faire reculer la page
         onEnter: function (self) { firstReveal(); if (snapOk(self)) capMomentum(1); else if (touchSnapOk(self) && !stepLock) stepTo(0); },
         onEnterBack: function (self) { firstReveal(); if (snapOk(self)) capMomentum(-1); else if (touchSnapOk(self) && !stepLock) stepTo(N - 1, true); },
-        onToggle: function (self) { immersive(self.isActive); },
+        onToggle: function (self) { immersive(self.isActive); requestAnimationFrame(liveResize); }, // 1.9.0 : hauteur en dvh rendue après chaque (dé)épinglage
         onRefresh: function () { var sp = spacer(); spMarginRem = sp ? (parseFloat(sp.style.marginTop) || 0) / rem() : 0; },
         onUpdate: function (self) {
           if (!started) return;
+          if (hzOn()) { applyHz(self.progress); return; }
           var f = self.progress * N, n = Math.min(N - 1, Math.floor(f));
           if (n !== cur && !stepScrolling) go(n, n > cur ? 1 : -1); // pendant un pas, le chapitre est déjà lancé
         }
       });
       paused.view = true; // pas de minuteur : c'est le défilement qui fait avancer
+      // 1.9.0 : mobile, calage sur l'écran le plus proche quand le défilement s'arrête (desktop / tablette : rien)
+      ST.addEventListener('scrollEnd', function () {
+        if (!hzOn() || !st || !st.isActive || !started) return;
+        var k = Math.round(st.progress * (P - 1)), ty = st.start + (k / (P - 1)) * (st.end - st.start);
+        if (Math.abs(ty - scrollY) < 2) return;
+        if (window.NK && NK.lenis) NK.lenis.scrollTo(ty, { duration: 0.5 }); else scrollTo({ top: ty, behavior: 'smooth' });
+      });
       // apparition dès que la section entre à l'écran (sinon bande vide en arrivant), ou tout de suite au rechargement
       ST.create({ trigger: root, start: 'top 75%', onEnter: firstReveal, onEnterBack: firstReveal });
       if (root.getBoundingClientRect().top < innerHeight * 0.75) firstReveal();
@@ -468,7 +526,7 @@
         gsap.to(b, { yPercent: on ? (up ? -101 : 101) : 0, duration: reduce ? 0 : 0.55, ease: on ? 'power3.in' : 'power3.out', overwrite: 'auto' });
       });
     }
-    MOBILE.addEventListener && MOBILE.addEventListener('change', function () { immersive(st && st.isActive); });
+    MOBILE.addEventListener && MOBILE.addEventListener('change', function () { immersive(st && st.isActive); if (started) { setMode(); if (st) { ST.refresh(); if (hzOn()) applyHz(st.progress, true); } } });
     function goScroll(n, fromEnd, done) { // Précédent / Suivant, glisser : défile jusqu'au chapitre (le défilement déclenche le passage)
       if (!st) { go((n + N) % N); if (done) done(); return; }
       n = Math.max(-1, Math.min(N, n));
@@ -504,7 +562,7 @@
       if (dir < 0 && cur <= 0) { stepTo(-1); return; }      // avant le 01 : haut de la page, d'un seul geste
       stepTo(cur + dir);
     }
-    function inSection() { return !!(st && st.isActive && started && !reduce); }
+    function inSection() { return !!(st && st.isActive && started && !reduce && !hzOn()); }
     addEventListener('wheel', function (e) {
       if (!inSection() || e.ctrlKey) return;
       var dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
@@ -569,6 +627,12 @@
     root.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse') return; sx = e.clientX; sy = e.clientY; }, { passive: true });
     root.addEventListener('pointerup', function (e) {
       if (sx === null) return; var dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3 && st && hzOn()) {
+        var k = Math.max(0, Math.min(P - 1, Math.round(st.progress * (P - 1)) + (dx < 0 ? 1 : -1)));
+        var ty = st.start + (k / (P - 1)) * (st.end - st.start);
+        if (window.NK && NK.lenis) NK.lenis.scrollTo(ty, { duration: 0.7 }); else scrollTo({ top: ty, behavior: 'smooth' });
+        return;
+      }
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) { var hd = dx < 0 ? 1 : -1; if (st && !MOBILE.matches) { if (!stepLock && cur + hd >= 0 && cur + hd < N) stepTo(cur + hd); } else goScroll(cur + hd); }
     }, { passive: true });
     root.addEventListener('pointercancel', function () { sx = null; });
@@ -587,7 +651,10 @@
       root.style.width = '100%'; root.style.maxWidth = '100%';
       root.style.height = ''; root.style.maxHeight = '';
       if (getComputedStyle(root).position === 'fixed') root.style.top = headH() + 'px';
-      if (sp) { sp.style.width = '100%'; if (spMarginRem) sp.style.marginTop = spMarginRem + 'rem'; }
+      if (sp) { sp.style.width = '100%'; if (spMarginRem) sp.style.marginTop = spMarginRem + 'rem';
+        // 1.9.0 : hauteur en dvh (barre du navigateur repliée) → l'enveloppe suit, la section suivante n'est pas recouverte
+        sp.style.height = (root.getBoundingClientRect().height + (parseFloat(sp.style.paddingBottom) || 0)) + 'px'; }
+      if (hzOn() && started) applyHz(st.progress, true);
       if (DESK.matches) fit();
       if (started && !busy) layout(cur, false);
     }
@@ -612,7 +679,7 @@
     }
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { clearTimeout(rz); rz = setTimeout(function () { resync(true); }, 150); });
 
-    window.InstitutParcours = { version: '1.8.8', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.9.0', chapters: N, go: function (n) { go(n - 1); } };
   }
   // 1.8.8 (Kevin, 06/12 : « au rechargement, texte bizarre, lignes cassées ») : le découpage en lignes attend les polices
   // du titre et du texte ; découpées avec la police de secours, les lignes se recoupaient une fois Inter / Playfair arrivées
