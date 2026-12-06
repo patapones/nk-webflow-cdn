@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.8.6 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.8.7 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,8 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.8.7 (Kevin, 06/12) : tablette au doigt : un glissement vertical = un chapitre (mêmes règles qu'à la molette), glisser
+ *   horizontal avec le même verrou, élan natif coupé à l'entrée.
  * v1.8.6 (Kevin, 06/12) : redimensionnement fluide (bloc épinglé et enveloppe remis en % / rem à chaque image, index recentré).
  * v1.8.5 (Kevin, 06/12) : sortie de la section en un seul geste, en haut comme en bas (défilement d'une demi-hauteur d'écran
  *   dans la section voisine ; un geste mémorisé au 01 vers le haut fait sortir au lieu de ramener au 01).
@@ -405,6 +407,7 @@
     var ST = window.ScrollTrigger, st = null, TABLET = matchMedia('(max-width: 991px)');
     var FINE = matchMedia('(pointer: fine)');
     function snapOk(self) { return !reduce && FINE.matches && !MOBILE.matches && Math.abs(self.getVelocity()) > 50; }
+    function touchSnapOk(self) { return !reduce && !FINE.matches && !MOBILE.matches && Math.abs(self.getVelocity()) > 50; }
     function capMomentum(dir) {
       var L = window.NK && NK.lenis; if (!L || !st) return;
       var t = L.targetScroll, cur0 = L.animatedScroll != null ? L.animatedScroll : scrollY;
@@ -422,7 +425,8 @@
         // 1.8.0 : en entrant avec de l'élan (molette / trackpad), on cale sur le 01 (ou le 05 en remontant) : l'élan ne traverse plus les chapitres
         // 1.8.3 : l'élan n'est plus recadré en arrière (secousse) : il est seulement plafonné pour finir en douceur dans le 01
         // (ou le 05 en remontant), sans jamais faire reculer la page
-        onEnter: function (self) { firstReveal(); if (snapOk(self)) capMomentum(1); }, onEnterBack: function (self) { firstReveal(); if (snapOk(self)) capMomentum(-1); },
+        onEnter: function (self) { firstReveal(); if (snapOk(self)) capMomentum(1); else if (touchSnapOk(self) && !stepLock) stepTo(0); },
+        onEnterBack: function (self) { firstReveal(); if (snapOk(self)) capMomentum(-1); else if (touchSnapOk(self) && !stepLock) stepTo(N - 1, true); },
         onToggle: function (self) { immersive(self.isActive); },
         onRefresh: function () { var sp = spacer(); spMarginRem = sp ? (parseFloat(sp.style.marginTop) || 0) / rem() : 0; },
         onUpdate: function (self) {
@@ -513,6 +517,29 @@
       if (!stepLock) stepDir(dir); else pending = dir;
     }, true);
 
+    /* ---------- 1.8.7 (Kevin, 06/12) : tablette (et Mobile L), au doigt : un glissement = un chapitre, mêmes règles qu'à la
+       molette (défilement natif bloqué dans la section, geste fait pendant un passage mémorisé, sortie d'un seul geste
+       aux deux bouts). Mobile (≤ 479 px) inchangé : il sera repris à part. ---------- */
+    var ty0 = null, tx0 = 0;
+    function touchOn() { return inSection() && !MOBILE.matches; }
+    addEventListener('touchstart', function (e) {
+      if (!touchOn() || e.touches.length !== 1) { ty0 = null; return; }
+      ty0 = e.touches[0].clientY; tx0 = e.touches[0].clientX;
+    }, { passive: true });
+    addEventListener('touchmove', function (e) {
+      if (ty0 === null || !touchOn()) return;
+      if (e.cancelable) e.preventDefault(); // pas de défilement libre (ni élan) dans la section
+    }, { passive: false });
+    addEventListener('touchend', function (e) {
+      if (ty0 === null) return;
+      var t = e.changedTouches[0], dy = ty0 - t.clientY, dx = tx0 - t.clientX; ty0 = null;
+      if (!touchOn() || Math.abs(dy) < 40 || Math.abs(dy) < Math.abs(dx) * 1.2) return;
+      var dir = dy > 0 ? 1 : -1;
+      if (stepLock) { if (performance.now() - stepT0 > 250) pending = dir; return; }
+      stepDir(dir);
+    }, { passive: true });
+    addEventListener('touchcancel', function () { ty0 = null; }, { passive: true });
+
     /* ---------- pauses (minuteur de secours seulement) : survol du texte, focus clavier ---------- */
     root.addEventListener('pointerover', function (e) {
       if (st || e.pointerType !== 'mouse') return;
@@ -530,7 +557,7 @@
     root.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse') return; sx = e.clientX; sy = e.clientY; }, { passive: true });
     root.addEventListener('pointerup', function (e) {
       if (sx === null) return; var dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
-      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) goScroll(cur + (dx < 0 ? 1 : -1));
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) { var hd = dx < 0 ? 1 : -1; if (st && !MOBILE.matches) { if (!stepLock && cur + hd >= 0 && cur + hd < N) stepTo(cur + hd); } else goScroll(cur + hd); }
     }, { passive: true });
     root.addEventListener('pointercancel', function () { sx = null; });
     root.style.touchAction = 'pan-y';
@@ -559,7 +586,7 @@
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }, 150); });
 
-    window.InstitutParcours = { version: '1.8.6', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.8.7', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
