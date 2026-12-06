@@ -13,8 +13,8 @@
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
  * v1.11.1 (Kevin, 06/12, Honor Pad 8 : « barre du navigateur repliée : trou sous la section ») : tablette en hauteur dvh
- *   (le verrou au doigt empêche la barre de bouger pendant l'épinglage) ; à l'arrivée sur la section (écran < 992 px),
- *   mise en page recalée une fois sur la hauteur réelle (positions, zone de texte, index).
+ *   (le verrou au doigt empêche la barre de bouger pendant l'épinglage) ; à l'arrivée sur la section (480–991 px),
+ *   mise en page recalée une fois sur la hauteur réelle (positions, zone de texte, index). Téléphone inchangé.
  * v1.11.0 (Kevin, 06/12) : tablette et Mobile L (< 992 px) comme le téléphone : section plein écran (svh) épinglée en haut,
  *   marges de 4rem sous l'en-tête et la barre du menu ; l'en-tête devient le haut de la section (logo → nom) ; texte qui
  *   suit le doigt s'il dépasse ; barre du navigateur ignorée ; sortie vers le haut franche. Desktop inchangé.
@@ -626,7 +626,7 @@
         // (ou le 05 en remontant), sans jamais faire reculer la page
         onEnter: function (self) { firstReveal(); if (snapOk(self)) capMomentum(1); else if (touchSnapOk(self) && self.isActive) { setTouchLock(true); landAt(st.start + 2); if (cur !== 0 && !stepLock) go(0, -1); } },
         onEnterBack: function (self) { firstReveal(); if (snapOk(self)) capMomentum(-1); else if (touchSnapOk(self) && self.isActive) { setTouchLock(true); landAt(st.end - 4); if (cur !== N - 1 && !stepLock) go(N - 1, 1); } },
-        onToggle: function (self) { immersive(self.isActive); headerName(self.isActive); setTouchLock(self.isActive); requestAnimationFrame(function () { liveResize(); if (self.isActive && !DESK.matches) { fit(); if (started) layout(cur, false); } }); }, // 1.11.1 : recalage sur la hauteur réelle à l'arrivée // 1.9.0 : hauteur en dvh rendue après chaque (dé)épinglage
+        onToggle: function (self) { immersive(self.isActive); headerName(self.isActive); setTouchLock(self.isActive); requestAnimationFrame(function () { liveResize(); if (self.isActive && !DESK.matches && !MOBILE.matches) { fit(); if (started) layout(cur, false); } }); }, // 1.11.1 : tablette et Mobile L seulement (téléphone inchangé) : recalage sur la hauteur réelle à l'arrivée // 1.9.0 : hauteur en dvh rendue après chaque (dé)épinglage
         onRefresh: function () { var sp = spacer(); spMarginRem = sp ? (parseFloat(sp.style.marginTop) || 0) / rem() : 0; },
         onUpdate: function (self) {
           if (!started) return;
