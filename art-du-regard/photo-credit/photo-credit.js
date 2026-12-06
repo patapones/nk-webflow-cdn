@@ -1,5 +1,5 @@
 /*!
- * PhotoCredit v1.0.0 (06/12/2026) · crédit « Crédit photo : Adeline Este » sur les photos de son reportage (L'Art du Regard)
+ * PhotoCredit v1.0.0 (06/12/2026) · crédit « Photographe : Adeline Este » sur les photos de son reportage (L'Art du Regard)
  * module NK Studio créa · montage : ArtDuRegard/13-webflow/credits-photo-montage.md
  *
  * Kevin (06/12) : sur toutes les photos d'Adeline Este, en tout petit, directement sur la photo, avec un lien vers son site.
