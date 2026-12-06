@@ -1,5 +1,5 @@
 /*!
- * PhotoCredit v1.0.0 (06/12/2026) · crédit « Photographe : Adeline Este » sur les photos de son reportage (L'Art du Regard)
+ * PhotoCredit v1.0.1 (06/12/2026) · crédit « Photographe : Adeline Este » sur les photos de son reportage (L'Art du Regard)
  * module NK Studio créa · montage : ArtDuRegard/13-webflow/credits-photo-montage.md
  *
  * Kevin (06/12) : sur toutes les photos d'Adeline Este, en tout petit, directement sur la photo, avec un lien vers son site.
@@ -21,6 +21,9 @@
  *   vignettes posées en absolu dans une scène), right / bottom sont recalculés en px (géométrie de mise en page, hors
  *   transformations) ; une photo qui déborde de son cadre (zoom, parallaxe) garde le crédit au bord du cadre.
  * - Images ajoutées plus tard (listes CMS déplacées, filtres) : nouvelle passe après chaque ajout au DOM.
+ * v1.0.1 : Webflow ne publie pas une classe qu'aucun élément ne porte : la classe photo-credit est publiée grâce au
+ *   modèle caché du Footer (span.photo-credit.photo-credit--modele). Sécurité : si la classe manque quand même dans le
+ *   CSS (crédit non positionné en absolu), aucun crédit n'est affiché, plutôt qu'un texte brut au milieu des blocs.
  * Aucune dépendance.
  */
 (function () {
@@ -163,7 +166,21 @@
     toggle(img);
   }
 
+  // La classe est-elle publiée ? (sinon le crédit serait un texte brut au milieu de la mise en page)
+  var styled = null;
+  function classReady() {
+    if (styled !== null) return styled;
+    var t = document.createElement('span');
+    t.className = 'photo-credit';
+    t.style.visibility = 'hidden';
+    document.body.appendChild(t);
+    styled = getComputedStyle(t).position === 'absolute';
+    t.remove();
+    return styled;
+  }
+
   function scan() {
+    if (!classReady()) return;
     document.querySelectorAll('img').forEach(setup);
   }
 
