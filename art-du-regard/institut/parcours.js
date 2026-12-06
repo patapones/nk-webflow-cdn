@@ -14,7 +14,8 @@
  *
  * v1.10.1 (Kevin, 06/12) : téléphone, la section reprend tout l'écran (100svh) avec 4rem de marge en haut et en bas,
  *   que recouvrent l'en-tête et la barre du menu une fois épinglée (épinglage en haut de l'écran) ; citation du 03 centrée
- *   en hauteur dans son bloc ; sortie vers le haut depuis le 01 plus franche (85 % d'écran au lieu de 50 %).
+ *   en hauteur dans son bloc ; sortie vers le haut depuis le 01 plus franche (85 % d'écran au lieu de 50 %) ;
+ *   paragraphes d'origine rétablis (jonction 1.10.0 désactivée, JOIN = false), le texte défile au geste s'il dépasse.
  * v1.10.0 (Kevin, 06/12) : téléphone (≤ 479 px) : en-tête et barre du menu restent affichés (fin de l'immersion) ; la section
  *   commence sous l'en-tête, qui en devient le haut : en entrant, il prend la couleur de la bande et le logo roule vers le
  *   nom « Valérie Ducousso-Gruss » (Playfair), les deux points apparaissent dessus / dessous ; retour au logo en sortant.
@@ -116,9 +117,12 @@
         pt.paras.forEach(function (para) { var sp = new window.SplitText(para, { type: 'lines', mask: 'lines', linesClass: 'parcours__line' }); padMasks(sp); pt.splits.push(sp); pt.tlines = pt.tlines.concat(sp.lines); });
       } catch (e) {}
     }
+    // 1.10.1 (Kevin) : paragraphes d'origine rétablis (le texte défile au geste, la place n'est plus un problème) ;
+    // jonction gardée en option (JOIN = true)
+    var JOIN = false;
     function applyJoin(pt) {
       if (!pt.joined) return;
-      var on = MOBILE.matches && !hzOn();
+      var on = JOIN && MOBILE.matches && !hzOn();
       pt.joined.style.display = on ? '' : 'none';
       pt.orig.forEach(function (p) { p.style.display = on ? 'none' : ''; });
       pt.paras = on ? [pt.joined] : pt.orig;
@@ -134,7 +138,7 @@
         media: q(c, '.parcours__media'), img: q(c, '.parcours__media img'), marker: q(c, '.parcours__marker'), off: 0, tmax: 0 };
       // 1.10.0 (Kevin) : en téléphone, le texte du chapitre devient un seul paragraphe (copie jointe ; originaux masqués)
       pt.orig = pt.paras; pt.joined = null;
-      if (pt.orig.length > 1) {
+      if (JOIN && pt.orig.length > 1) {
         var jp = document.createElement('p'); jp.className = pt.orig[0].className + ' is-joined';
         jp.textContent = pt.orig.map(function (p) { return p.textContent.replace(/\s+/g, ' ').trim(); }).join(' ');
         pt.orig[pt.orig.length - 1].parentNode.insertBefore(jp, pt.orig[pt.orig.length - 1].nextSibling);
