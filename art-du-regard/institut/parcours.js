@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.8.7 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.8.8 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,8 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.8.8 (Kevin, 06/12) : desktop, texte toujours 4,5rem sous son titre (même écart à chaque chapitre, comme le 05) ;
+ *   découpage en lignes après chargement des polices (plus de lignes cassées au rechargement).
  * v1.8.7 (Kevin, 06/12) : tablette au doigt : un glissement vertical = un chapitre (mêmes règles qu'à la molette), glisser
  *   horizontal avec le même verrou, élan natif coupé à l'entrée.
  * v1.8.6 (Kevin, 06/12) : redimensionnement fluide (bloc épinglé et enveloppe remis en % / rem à chaque image, index recentré).
@@ -72,7 +74,7 @@
     var lineA = idx && idx.querySelector('[data-parcours-line="after"]');
     var btnPrev = root.querySelector('[data-parcours-prev]'), btnNext = root.querySelector('[data-parcours-next]');
     var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var MOBILE = matchMedia('(max-width: 479px)');
+    var MOBILE = matchMedia('(max-width: 479px)'), DESK = matchMedia('(min-width: 992px)');
     var DUR = parseFloat(root.getAttribute('data-parcours-duration')) || 10;
     var EASE = 'power3.inOut', SPEED = 1.3;
     var cur = 0, busy = null, started = false;
@@ -128,6 +130,16 @@
     function fit() {
       root.style.setProperty('--parcours-lift', '0px');
       parts.forEach(function (pt) { if (pt.text) pt.text.style.top = ''; });
+      // 1.8.8 (Kevin, 06/12) : desktop, même écart titre → texte à tous les chapitres (celui du 05 : 4,5rem), quelle que soit
+      // la hauteur de l'écran ou le nombre de lignes du titre ; le 03 (citation) n'a pas de titre et ne bouge pas
+      if (DESK.matches) {
+        var rt0 = root.getBoundingClientRect().top;
+        parts.forEach(function (pt) {
+          if (pt.text && pt.head && pt.head.classList.contains('parcours__title'))
+            pt.text.style.top = Math.round(pt.head.getBoundingClientRect().bottom - rt0 + 4.5 * rem()) + 'px';
+        });
+        return;
+      }
       if (!MOBILE.matches) return;
       var gap = 1.25 * rem();
       function pass() { // texte toujours sous son titre (titres sur 1 ou 2 lignes), puis hauteur nécessaire
@@ -576,6 +588,7 @@
       root.style.height = ''; root.style.maxHeight = '';
       if (getComputedStyle(root).position === 'fixed') root.style.top = headH() + 'px';
       if (sp) { sp.style.width = '100%'; if (spMarginRem) sp.style.marginTop = spMarginRem + 'rem'; }
+      if (DESK.matches) fit();
       if (started && !busy) layout(cur, false);
     }
     addEventListener('resize', function () { if (!rzRaf) rzRaf = requestAnimationFrame(function () { rzRaf = 0; liveResize(); }); });
@@ -586,7 +599,18 @@
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }, 150); });
 
-    window.InstitutParcours = { version: '1.8.7', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.8.8', chapters: N, go: function (n) { go(n - 1); } };
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+  // 1.8.8 (Kevin, 06/12 : « au rechargement, texte bizarre, lignes cassées ») : le découpage en lignes attend les polices
+  // du titre et du texte ; découpées avec la police de secours, les lignes se recoupaient une fois Inter / Playfair arrivées
+  function start() {
+    var root = document.querySelector('[data-parcours]'), done = false;
+    function go() { if (!done) { done = true; boot(); } }
+    if (!root || !document.fonts || !document.fonts.load) { go(); return; }
+    var els = [root.querySelector('.parcours__title'), root.querySelector('.parcours__para'), root.querySelector('.parcours__quote')].filter(Boolean);
+    var loads = els.map(function (el) { var cs = getComputedStyle(el); return document.fonts.load(cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily, 'Aé'); });
+    Promise.all(loads).then(function () { return document.fonts.ready; }).then(go, go);
+    setTimeout(go, 3000); // filet de sécurité
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
