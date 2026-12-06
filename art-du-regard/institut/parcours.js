@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.9.2 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.9.3 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,10 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.9.3 (Kevin, 06/12, S24 : « obligé de swiper plusieurs fois pour passer un chapitre, et parfois ça en saute ») :
+ *   téléphone comme tablette, un glissement vers le haut / le bas = un chapitre (le pas 1.8.7 était coupé sous 480 px) ;
+ *   sur écran tactile, défilement natif verrouillé (overflow: hidden sur html) tant que la section est épinglée : l'élan
+ *   d'un glissement commencé au-dessus ne traverse plus les chapitres ; glisser horizontal = chapitre suivant / précédent.
  * v1.9.2 (Kevin, 06/12, maquette « Parcours · chapitre 05 · mobile » 390 × 600) : téléphones bas (écran visible < 600 px,
  *   mesuré en svh) : version sans photo — classe combo is-compact posée sur bande, photo, index, titre, citation, texte et repère
  *   (styles dans le Designer, palier Mobile) ; l'index prend la hauteur de sa propre boîte au lieu de celle de la photo.
@@ -499,7 +503,15 @@
     var ST = window.ScrollTrigger, st = null, TABLET = matchMedia('(max-width: 991px)');
     var FINE = matchMedia('(pointer: fine)');
     function snapOk(self) { return !reduce && FINE.matches && !MOBILE.matches && Math.abs(self.getVelocity()) > 50; }
-    function touchSnapOk(self) { return !reduce && !FINE.matches && !MOBILE.matches && Math.abs(self.getVelocity()) > 50; }
+    function touchSnapOk(self) { return !reduce && !FINE.matches && !hzOn() && Math.abs(self.getVelocity()) > 50; }
+    // 1.9.3 : écran tactile, section épinglée → défilement natif verrouillé (coupe l'élan, plus de chapitres sautés) ;
+    // les pas (stepTo) défilent par le script, ce que overflow: hidden n'empêche pas
+    var touchLock = false;
+    function setTouchLock(on) {
+      on = !!on && !FINE.matches && !reduce && !hzOn();
+      if (on === touchLock) return; touchLock = on;
+      document.documentElement.style.overflow = on ? 'hidden' : '';
+    }
     function capMomentum(dir) {
       var L = window.NK && NK.lenis; if (!L || !st) return;
       var t = L.targetScroll, cur0 = L.animatedScroll != null ? L.animatedScroll : scrollY;
@@ -519,7 +531,7 @@
         // (ou le 05 en remontant), sans jamais faire reculer la page
         onEnter: function (self) { firstReveal(); if (snapOk(self)) capMomentum(1); else if (touchSnapOk(self) && !stepLock) stepTo(0); },
         onEnterBack: function (self) { firstReveal(); if (snapOk(self)) capMomentum(-1); else if (touchSnapOk(self) && !stepLock) stepTo(N - 1, true); },
-        onToggle: function (self) { immersive(self.isActive); requestAnimationFrame(liveResize); }, // 1.9.0 : hauteur en dvh rendue après chaque (dé)épinglage
+        onToggle: function (self) { immersive(self.isActive); setTouchLock(self.isActive); requestAnimationFrame(liveResize); }, // 1.9.0 : hauteur en dvh rendue après chaque (dé)épinglage
         onRefresh: function () { var sp = spacer(); spMarginRem = sp ? (parseFloat(sp.style.marginTop) || 0) / rem() : 0; },
         onUpdate: function (self) {
           if (!started) return;
@@ -620,11 +632,12 @@
     /* ---------- 1.8.7 (Kevin, 06/12) : tablette (et Mobile L), au doigt : un glissement = un chapitre, mêmes règles qu'à la
        molette (défilement natif bloqué dans la section, geste fait pendant un passage mémorisé, sortie d'un seul geste
        aux deux bouts). Mobile (≤ 479 px) inchangé : il sera repris à part. ---------- */
-    var ty0 = null, tx0 = 0;
-    function touchOn() { return inSection() && !MOBILE.matches; }
+    var ty0 = null, tx0 = 0, tt0 = 0;
+    function touchOn() { return inSection(); } // 1.9.3 : téléphone compris
     addEventListener('touchstart', function (e) {
       if (!touchOn() || e.touches.length !== 1) { ty0 = null; return; }
-      ty0 = e.touches[0].clientY; tx0 = e.touches[0].clientX;
+      ty0 = e.touches[0].clientY; tx0 = e.touches[0].clientX; tt0 = performance.now();
+      setTouchLock(true); // entrée par un saut (Précédent, ancre) : verrou posé au premier contact
     }, { passive: true });
     addEventListener('touchmove', function (e) {
       if (ty0 === null || !touchOn()) return;
@@ -633,7 +646,9 @@
     addEventListener('touchend', function (e) {
       if (ty0 === null) return;
       var t = e.changedTouches[0], dy = ty0 - t.clientY, dx = tx0 - t.clientX; ty0 = null;
-      if (!touchOn() || Math.abs(dy) < 40 || Math.abs(dy) < Math.abs(dx) * 1.2) return;
+      // 1.9.3 : glissement franc (≥ 40 px) ou petit coup de doigt rapide (≥ 20 px en moins de 250 ms)
+      var quick = performance.now() - tt0 < 250 && Math.abs(dy) >= 20;
+      if (!touchOn() || (Math.abs(dy) < 40 && !quick) || Math.abs(dy) < Math.abs(dx) * 1.2) return;
       var dir = dy > 0 ? 1 : -1;
       if (stepLock) { if (performance.now() - stepT0 > 250) pending = dir; return; }
       stepDir(dir);
@@ -663,7 +678,7 @@
         if (window.NK && NK.lenis) NK.lenis.scrollTo(ty, { duration: 0.7 }); else scrollTo({ top: ty, behavior: 'smooth' });
         return;
       }
-      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) { var hd = dx < 0 ? 1 : -1; if (st && !MOBILE.matches) { if (!stepLock && cur + hd >= 0 && cur + hd < N) stepTo(cur + hd); } else goScroll(cur + hd); }
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) { var hd = dx < 0 ? 1 : -1; if (st && !hzOn()) { if (!stepLock && cur + hd >= 0 && cur + hd < N) stepTo(cur + hd); } else goScroll(cur + hd); }
     }, { passive: true });
     root.addEventListener('pointercancel', function () { sx = null; });
     root.style.touchAction = 'pan-y';
@@ -713,7 +728,7 @@
     }
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { clearTimeout(rz); rz = setTimeout(function () { resync(true); }, 150); });
 
-    window.InstitutParcours = { version: '1.9.2', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.9.3', chapters: N, go: function (n) { go(n - 1); } };
   }
   // 1.8.8 (Kevin, 06/12 : « au rechargement, texte bizarre, lignes cassées ») : le découpage en lignes attend les polices
   // du titre et du texte ; découpées avec la police de secours, les lignes se recoupaient une fois Inter / Playfair arrivées
