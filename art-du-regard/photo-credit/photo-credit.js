@@ -13,7 +13,11 @@
  *   lien vers adelineeste.com dans un nouvel onglet. Si la photo est déjà dans un lien ou un bouton (cartes, vignettes),
  *   c'est un <span class="photo-credit"> sans lien, caché aux lecteurs d'écran (pas de lien dans un lien).
  * - Affiché si la photo mesure au moins MIN_W × MIN_H px à l'écran (recalculé quand elle change de taille).
- * - Jamais dans un texte (pastilles de la phrase « Pour qui ») ni sur [data-no-credit].
+ * - Jamais dans un texte (pastilles de la phrase « Pour qui »), ni dans les menus ([data-megamenu], [data-mnav-root] :
+ *   vignettes couvertes par les mentions légales, choix de Kevin), ni sur [data-no-credit].
+ * - Calé sur le bord réel de la photo, pas sur celui du parent : si le parent est plus grand (colonne avec gouttière,
+ *   vignettes posées en absolu dans une scène), right / bottom sont recalculés en px (géométrie de mise en page, hors
+ *   transformations) ; une photo qui déborde de son cadre (zoom, parallaxe) garde le crédit au bord du cadre.
  * - Images ajoutées plus tard (listes CMS déplacées, filtres) : nouvelle passe après chaque ajout au DOM.
  * Aucune dépendance.
  */
@@ -82,7 +86,7 @@
 
   var TEXTY = /^(P|SPAN|H[1-6]|LI|BLOCKQUOTE|LABEL|STRONG|EM)$/;
   var ro = 'ResizeObserver' in window ? new ResizeObserver(function (entries) {
-    entries.forEach(function (e) { toggle(e.target); });
+    entries.forEach(function (e) { toggle(e.target._nkCreditImg || e.target); });
   }) : null;
 
   function toggle(img) {
@@ -91,12 +95,37 @@
     var r = img.getBoundingClientRect();
     var ok = r.width >= MIN_W && r.height >= MIN_H;
     if (c.hidden === ok) c.hidden = !ok;
+    if (ok) place(img, c);
+  }
+
+  // Écart entre le bord droit / bas de la photo et celui de son parent (mise en page seule : offsetLeft & co. ignorent
+  // les transformations), ajouté aux marges de la classe (0.5rem / 0.75rem, lues une fois sur la classe).
+  function place(img, c) {
+    var p = c.parentElement;
+    if (c._inset === undefined) {
+      c.style.right = ''; c.style.bottom = '';
+      var cs = getComputedStyle(c);
+      c._inset = [parseFloat(cs.right) || 0, parseFloat(cs.bottom) || 0];
+    }
+    var gr, gb;
+    if (img.offsetParent === p) {
+      gr = p.clientWidth - (img.offsetLeft + img.offsetWidth);
+      gb = p.clientHeight - (img.offsetTop + img.offsetHeight);
+    } else {
+      var pr = p.getBoundingClientRect(), ir = img.getBoundingClientRect();
+      gr = pr.right - ir.right; gb = pr.bottom - ir.bottom;
+    }
+    gr = Math.max(0, gr); gb = Math.max(0, gb); // photo plus grande que son cadre : bord du cadre
+    var R = Math.round(gr + c._inset[0]) + 'px', Bo = Math.round(gb + c._inset[1]) + 'px';
+    if (gr < 1 && gb < 1) { if (c.style.right) { c.style.right = ''; c.style.bottom = ''; } return; }
+    if (c.style.right !== R) c.style.right = R;
+    if (c.style.bottom !== Bo) c.style.bottom = Bo;
   }
 
   function setup(img) {
     if (img._nkCredit || img.dataset.nkCredit === 'non') return;
     var parent = img.parentElement;
-    if (!parent || img.closest('[data-no-credit], [data-pour-qui-phrase]') || img.hasAttribute('data-pour-qui-pill') ||
+    if (!parent || img.closest('[data-no-credit], [data-pour-qui-phrase], [data-megamenu], [data-mnav-root]') || img.hasAttribute('data-pour-qui-pill') ||
         TEXTY.test(parent.tagName)) { img.dataset.nkCredit = 'non'; return; }
     if (!isAdeline(img)) return; // pas (encore) reconnue : on réessaiera si sa source change
     var inLink = !!img.closest('a, button, label');
@@ -115,7 +144,7 @@
     parent.appendChild(c);
     img._nkCredit = c;
     img.dataset.nkCredit = 'oui';
-    if (ro) ro.observe(img); else toggle(img);
+    if (ro) { ro.observe(img); ro.observe(parent); parent._nkCreditImg = img; } else toggle(img);
     if (!img.complete) img.addEventListener('load', function () { toggle(img); }, { once: true });
     toggle(img);
   }
