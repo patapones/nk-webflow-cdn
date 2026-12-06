@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.10.3 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.11.0 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,9 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.11.0 (Kevin, 06/12) : tablette et Mobile L (< 992 px) comme le téléphone : section plein écran (svh) épinglée en haut,
+ *   marges de 4rem sous l'en-tête et la barre du menu ; l'en-tête devient le haut de la section (logo → nom) ; texte qui
+ *   suit le doigt s'il dépasse ; barre du navigateur ignorée ; sortie vers le haut franche. Desktop inchangé.
  * v1.10.3 (Kevin, 06/12 : « un gros swipe vers le haut depuis les sections du dessous : gros tremblement des textes et de
  *   la photo en arrivant sur le parcours ») : au doigt, un lancer ne fait plus défiler les chapitres un par un (chaque
  *   palier franchi lançait un passage aussitôt interrompu) ; en entrant avec de l'élan, la page se pose net au bord de la
@@ -220,7 +223,7 @@
         });
         return;
       }
-      if (!MOBILE.matches) return;
+      if (!MOBILE.matches) { parts.forEach(textFit); return; } // 1.11.0 : tablette, texte qui défile s'il dépasse
       if (hzOn()) { // 1.9.0 : mobile horizontal, un écran pour le récit : texte 1,5rem sous son titre, sans remontée
         var rt1 = root.getBoundingClientRect().top;
         parts.forEach(function (pt) {
@@ -270,7 +273,7 @@
       pt.text.style.webkitMaskImage = pt.text.style.maskImage = m;
     }
     function textFit(pt) {
-      if (!pt.text || !MOBILE.matches || hzOn()) return;
+      if (!pt.text || DESK.matches || hzOn()) return; // 1.11.0 : téléphone et tablette
       var rt = root.getBoundingClientRect(), tr = pt.text.getBoundingClientRect(), top = tr.top - rt.top;
       var lim = rt.height - 4 * rem() - 1.5 * rem(); // 1.10.2 : 1,5rem au-dessus de la barre du menu (même écart que sous l'en-tête)
       if (compact && pt.marker) lim = pt.marker.getBoundingClientRect().top - rt.top - 1.25 * rem();
@@ -286,7 +289,7 @@
     }
     // un geste fait d'abord défiler le texte du chapitre s'il en reste ; renvoie true si le geste est consommé
     function textStep(dir) {
-      var pt = parts[cur]; if (!pt || !pt.tmax || !MOBILE.matches || hzOn()) return false;
+      var pt = parts[cur]; if (!pt || !pt.tmax || DESK.matches || hzOn()) return false;
       if (dir > 0 && pt.off >= pt.tmax - 1) return false;
       if (dir < 0 && pt.off <= 1) return false;
       var lh = parseFloat(getComputedStyle(pt.paras[0] || pt.text).lineHeight) || 20;
@@ -607,7 +610,7 @@
       if (dir > 0) { var lim = st.start + seg() * 0.45; if (t > lim) L.scrollTo(Math.max(lim, cur0)); }
       else { var lim2 = st.end - seg() * 0.45; if (t < lim2) L.scrollTo(Math.min(lim2, cur0)); }
     }
-    function headH() { return MOBILE.matches ? 0 : (TABLET.matches ? 4 : 5.5) * rem(); } // 1.10.1 : téléphone, en haut de l'écran (marges de 4rem sous les barres)
+    function headH() { return DESK.matches ? 5.5 * rem() : 0; } // 1.10.1 / 1.11.0 : téléphone et tablette, en haut de l'écran (marges de 4rem sous les barres)
     function seg() { return Math.max(innerHeight * 0.85, 400); }
     if (ST) {
       if (gsap.registerPlugin) gsap.registerPlugin(ST);
@@ -673,7 +676,7 @@
     var hBg0 = null;
     function headerName(on) {
       if (!hName) return;
-      on = !!on && MOBILE.matches && !hzOn() && !!hName;
+      on = !!on && !DESK.matches && !hzOn() && !!hName; // 1.11.0 : tablette comprise
       if (on === hOn) return; hOn = on;
       if (hTl) hTl.kill();
       var txt = hName.querySelector('.header__name-text'), dots = hName.querySelectorAll('.header__name-dot');
@@ -694,13 +697,14 @@
           .set(txt, { yPercent: 110 });
       }
     }
+    DESK.addEventListener && DESK.addEventListener('change', function () { headerName(st && st.isActive); });
     MOBILE.addEventListener && MOBILE.addEventListener('change', function () { headerName(st && st.isActive); immersive(st && st.isActive); if (started) { setMode(); if (st) { ST.refresh(); if (hzOn()) applyHz(st.progress, true); } } });
     function goScroll(n, fromEnd, done) { // Précédent / Suivant, glisser : défile jusqu'au chapitre (le défilement déclenche le passage)
       if (!st) { go((n + N) % N); if (done) done(); return; }
       n = Math.max(-1, Math.min(N, n));
       // 1.8.5 (Kevin, 06/12 : « il faut deux coups de molette pour sortir ») : la sortie va franchement dans la section
       // voisine (une demi-hauteur d'écran), au lieu de s'arrêter au bord exact de la zone épinglée où rien ne bouge
-      var out = innerHeight * (n < 0 && MOBILE.matches ? 0.85 : 0.5); // 1.10.1 : téléphone, sortie vers le haut franche (Kevin)
+      var out = innerHeight * (n < 0 && !DESK.matches ? 0.85 : 0.5); // 1.10.1 : téléphone, sortie vers le haut franche (Kevin)
       var y = n >= N ? st.end + out : (n < 0 ? Math.max(0, st.start - out) : (fromEnd ? st.end - 4 : st.start + (n + 0.02) * seg()));
       var fired = false; function end() { if (!fired) { fired = true; if (done) done(); } }
       if (window.NK && NK.lenis) NK.lenis.scrollTo(y, { duration: 0.9, onComplete: end }); else scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' });
@@ -774,7 +778,7 @@
       // 1.10.2 : le texte qui dépasse suit le doigt (sauf s'il est déjà en butée dans ce sens : geste de chapitre)
       var y = e.touches[0].clientY, dy = ty0 - y, pt = parts[cur], now = performance.now();
       if (!tG && Math.abs(dy) > 6) {
-        var canText = pt && pt.tmax && MOBILE.matches && !hzOn() && !stepLock && ((dy > 0 && tOff0 < pt.tmax - 1) || (dy < 0 && tOff0 > 1));
+        var canText = pt && pt.tmax && !DESK.matches && !hzOn() && !stepLock && ((dy > 0 && tOff0 < pt.tmax - 1) || (dy < 0 && tOff0 > 1));
         tG = canText ? 1 : 2;
       }
       if (tG === 1) {
@@ -851,7 +855,7 @@
     // 1.9.2 (Kevin, S24 : « la barre du navigateur qui disparaît / réapparaît, c'est très désagréable ») : sur téléphone
     // tactile, un changement de hauteur seule (barre du navigateur) ne recalcule rien ; la section est en svh, fixe
     var rzW = innerWidth;
-    function barOnly() { var same = innerWidth === rzW; rzW = innerWidth; return same && MOBILE.matches && !FINE.matches; }
+    function barOnly() { var same = innerWidth === rzW; rzW = innerWidth; return same && !DESK.matches && !FINE.matches; }
     addEventListener('resize', function () { if (barOnly()) return; if (!rzRaf) rzRaf = requestAnimationFrame(function () { rzRaf = 0; liveResize(); }); });
     /* ---------- recalage de l'index au changement de taille ---------- */
     var rz, lastW = innerWidth, textW = 0;
@@ -861,7 +865,7 @@
       if (force || innerWidth !== lastW || Math.abs(tw - textW) > 0.5) { lastW = innerWidth; textW = tw; parts.forEach(function (pt, i) { applyJoin(pt); splitPart(pt); if (i !== cur) gsap.set(pt.lines.concat(pt.tlines), { yPercent: 0 }); }); }
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }
-    addEventListener('resize', function () { if (MOBILE.matches && !FINE.matches && innerWidth === lastW) return; clearTimeout(rz); rz = setTimeout(resync, 150); });
+    addEventListener('resize', function () { if (!DESK.matches && !FINE.matches && innerWidth === lastW) return; clearTimeout(rz); rz = setTimeout(resync, 150); });
     // 1.8.8 : la largeur du texte peut changer sans que la fenêtre change (barre de défilement, police arrivée tard) :
     // les lignes découpées se recoupaient (mot seul sur sa ligne) → on redécoupe dès que la largeur réelle du texte change
     if (window.ResizeObserver && parts[0] && parts[0].text) {
@@ -873,7 +877,7 @@
     }
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { clearTimeout(rz); rz = setTimeout(function () { resync(true); }, 150); });
 
-    window.InstitutParcours = { version: '1.10.3', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.11.0', chapters: N, go: function (n) { go(n - 1); } };
   }
   // 1.8.8 (Kevin, 06/12 : « au rechargement, texte bizarre, lignes cassées ») : le découpage en lignes attend les polices
   // du titre et du texte ; découpées avec la police de secours, les lignes se recoupaient une fois Inter / Playfair arrivées
