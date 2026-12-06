@@ -1,5 +1,5 @@
 /*!
- * PhotoCredit v1.0.1 (06/12/2026) · crédit « Photographe : Adeline Este » sur les photos de son reportage (L'Art du Regard)
+ * PhotoCredit v1.1.0 (06/12/2026) · crédit « Photographe : Adeline Este » sur les photos de son reportage (L'Art du Regard)
  * module NK Studio créa · montage : ArtDuRegard/13-webflow/credits-photo-montage.md
  *
  * Kevin (06/12) : sur toutes les photos d'Adeline Este, en tout petit, directement sur la photo, avec un lien vers son site.
@@ -24,6 +24,12 @@
  * v1.0.1 : Webflow ne publie pas une classe qu'aucun élément ne porte : la classe photo-credit est publiée grâce au
  *   modèle caché du Footer (span.photo-credit.photo-credit--modele). Sécurité : si la classe manque quand même dans le
  *   CSS (crédit non positionné en absolu), aucun crédit n'est affiché, plutôt qu'un texte brut au milieu des blocs.
+ * v1.1.0 (Kevin, 06/12 : « un peu bizarre » sur les photos) : plus aucun texte sur les photos (VISIBLE = false ;
+ *   le crédit visible reste écrit dans le Footer et l'article 5 des mentions légales). À la place, crédit invisible
+ *   dans le code de la page : un bloc JSON-LD (schema.org ImageObject) par photo d'Adeline présente sur la page
+ *   (menus exclus), avec creator = Adeline Este, creditText, copyrightNotice, license / acquireLicensePage = mentions
+ *   légales (métadonnées de licence lues par Google Images). Remis à jour après chaque changement du DOM.
+ *   Pour revenir au crédit visible : VISIBLE = true (classe photo-credit publiée grâce au modèle caché du Footer).
  * Aucune dépendance.
  */
 (function () {
@@ -32,6 +38,8 @@
   var URL = 'https://www.adelineeste.com/';
   var TEXT = 'Photographe\u00a0: Adeline Este'; // Kevin, 06/12 : « Photographe » plutôt que « Crédit photo »
   var MIN_W = 240, MIN_H = 160;
+  var VISIBLE = false; // v1.1.0 : crédit seulement dans le code (JSON-LD), plus de texte sur les photos
+  var LD_ID = 'nk-photo-credits';
 
   // Noms terminés par « -biscarrosse » (suffixe retiré ici), puis les autres.
   var B = (
@@ -179,8 +187,49 @@
     return styled;
   }
 
+  // Crédit invisible : métadonnées schema.org des photos d'Adeline présentes sur la page.
+  var lastLd = '';
+  function updateLd() {
+    var seen = {}, graph = [];
+    var legal = location.origin + '/mentions-legales';
+    document.querySelectorAll('img').forEach(function (img) {
+      if (img.closest('[data-no-credit], [data-megamenu], [data-mnav-root]') || !isAdeline(img)) return;
+      var src = img.getAttribute('src');
+      if (!src) return;
+      var url;
+      try { url = new window.URL(src, location.href).href; } catch (e) { return; }
+      if (seen[url]) return;
+      seen[url] = 1;
+      var o = {
+        '@type': 'ImageObject',
+        contentUrl: url,
+        creator: { '@type': 'Person', name: 'Adeline Este', url: URL },
+        creditText: TEXT,
+        copyrightNotice: '\u00a9 Adeline Este',
+        license: legal,
+        acquireLicensePage: legal
+      };
+      var alt = img.getAttribute('alt');
+      if (alt) o.description = alt;
+      graph.push(o);
+    });
+    var json = graph.length ? JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }) : '';
+    if (json === lastLd) return;
+    lastLd = json;
+    var el = document.getElementById(LD_ID);
+    if (!json) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('script');
+      el.type = 'application/ld+json';
+      el.id = LD_ID;
+      document.head.appendChild(el);
+    }
+    el.textContent = json;
+  }
+
   function scan() {
-    if (!classReady()) return;
+    updateLd();
+    if (!VISIBLE || !classReady()) return;
     document.querySelectorAll('img').forEach(setup);
   }
 
