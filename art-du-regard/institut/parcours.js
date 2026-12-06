@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.9.1 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.9.2 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,9 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.9.2 (Kevin, 06/12, maquette « Parcours · chapitre 05 · mobile » 390 × 600) : téléphones bas (écran visible < 600 px,
+ *   mesuré en svh) : version sans photo — classe combo is-compact posée sur bande, photo, index, titre, citation, texte et repère
+ *   (styles dans le Designer, palier Mobile) ; l'index prend la hauteur de sa propre boîte au lieu de celle de la photo.
  * v1.9.1 (Kevin, 06/12) : retour au mobile d'avant (chapitres empilés, comme la 1.8.8) ; la bande horizontale n'est active
  *   que si la racine porte data-parcours-mobile="horizontal" (version d'essai gardée) ; hauteur en dvh suivie conservée.
  * v1.9.0 (Kevin, 06/12) : mobile = bande horizontale photo + récit (10 écrans) qui suit le défilement et se cale sur
@@ -140,7 +143,26 @@
     progEl.className = 'parcours__progress'; progFill.className = 'parcours__progress-fill';
     progEl.setAttribute('aria-hidden', 'true'); progEl.appendChild(progFill); if (HZ) root.appendChild(progEl);
     gsap.set(progFill, { scaleX: 0 });
+    // 1.9.2 (Kevin, 06/12) : téléphones bas → version sans photo (is-compact) ; écran mesuré en svh (barre du navigateur
+    // affichée), donc la bascule ne change pas quand la barre se replie pendant le défilement
+    var compact = false, svhProbe = null;
+    var CMP = root.querySelectorAll('.parcours__media, .parcours__bg, .parcours__index, .parcours__title, .parcours__quote, .parcours__text, .parcours__marker');
+    function svh() {
+      if (!svhProbe) {
+        svhProbe = document.createElement('div'); svhProbe.setAttribute('aria-hidden', 'true');
+        svhProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:100svh;visibility:hidden;pointer-events:none';
+        document.body.appendChild(svhProbe);
+      }
+      return svhProbe.getBoundingClientRect().height || innerHeight;
+    }
+    function setCompact() {
+      var on = MOBILE.matches && !hzOn() && svh() < 600;
+      if (on === compact) return false;
+      compact = on; CMP.forEach(function (el) { el.classList.toggle('is-compact', on); });
+      return true;
+    }
     function fit() {
+      var cmpChanged = setCompact();
       root.style.setProperty('--parcours-lift', '0px');
       parts.forEach(function (pt) { if (pt.text) pt.text.style.top = ''; });
       // 1.8.8 (Kevin, 06/12) : desktop, même écart titre → texte à tous les chapitres (celui du 05 : 4,5rem), quelle que soit
@@ -177,10 +199,12 @@
       }
       // écrans bas : la bande et la photo raccourcissent juste ce qu'il faut pour que le chapitre le plus long
       // ne touche pas Précédent / Suivant (choix de Kevin : « photo un peu plus courte ») ; texte à sa taille
+      if (compact) { pass(); if (cmpChanged && started) layout(cur, false); return; } // sans photo : rien à raccourcir
       var rt = root.getBoundingClientRect(), navOn = btnPrev && btnPrev.offsetParent !== null; // boutons masqués en mobile (Kevin)
       var lim = (navOn ? btnPrev.getBoundingClientRect().top - rt.top : rt.height) - 1.25 * rem();
       var lift = Math.max(0, Math.ceil(pass() - lim));
       if (lift) { root.style.setProperty('--parcours-lift', lift + 'px'); pass(); }
+      if (cmpChanged && started) layout(cur, false);
     }
     fit();
 
@@ -231,7 +255,7 @@
       if (m && parts[i].media) {
         // mobile : l'index occupe toute la hauteur de la photo (Kevin) — premier numéro en haut, dernier en bas ;
         // les filets prennent la place restante, le grand numéro se place entre eux ; chiffres jamais réduits
-        var r = rem() / 16, h = parts[i].media.getBoundingClientRect().height, a = i, b = N - 1 - i;
+        var r = rem() / 16, h = (compact ? idx : parts[i].media).getBoundingClientRect().height, a = i, b = N - 1 - i; // 1.9.2 : sans photo, hauteur de l'index
         var gap = 8 * r; pi = 20 * r;
         function blk(n) { return n ? sm + (n - 1) * pi : 0; }
         var lines = (a > 0 ? 1 : 0) + (b > 0 ? 1 : 0);
@@ -682,7 +706,7 @@
     }
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { clearTimeout(rz); rz = setTimeout(function () { resync(true); }, 150); });
 
-    window.InstitutParcours = { version: '1.9.1', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.9.2', chapters: N, go: function (n) { go(n - 1); } };
   }
   // 1.8.8 (Kevin, 06/12 : « au rechargement, texte bizarre, lignes cassées ») : le découpage en lignes attend les polices
   // du titre et du texte ; découpées avec la police de secours, les lignes se recoupaient une fois Inter / Playfair arrivées
