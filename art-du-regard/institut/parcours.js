@@ -159,7 +159,7 @@
     function setCompact() {
       var on = MOBILE.matches && !hzOn() && svh() < 600;
       if (on === compact) return false;
-      compact = on; CMP.forEach(function (el) { el.classList.toggle('is-compact', on); });
+      compact = on; root.classList.toggle('is-compact', on); CMP.forEach(function (el) { el.classList.toggle('is-compact', on); }); // racine : fond blanc (Kevin)
       return true;
     }
     function fit() {
