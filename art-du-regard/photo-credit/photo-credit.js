@@ -88,7 +88,9 @@
 
   var TEXTY = /^(P|SPAN|H[1-6]|LI|BLOCKQUOTE|LABEL|STRONG|EM)$/;
   var ro = 'ResizeObserver' in window ? new ResizeObserver(function (entries) {
-    entries.forEach(function (e) { toggle(e.target._nkCreditImg || e.target); });
+    entries.forEach(function (e) {
+      if (e.target._nkCreditImgs) e.target._nkCreditImgs.forEach(toggle); else toggle(e.target);
+    });
   }) : null;
 
   var HERO = /(^|\s)section--[\w-]*hero(\s|$)/;
@@ -152,7 +154,11 @@
     parent.appendChild(c);
     img._nkCredit = c;
     img.dataset.nkCredit = 'oui';
-    if (ro) { ro.observe(img); ro.observe(parent); parent._nkCreditImg = img; } else toggle(img);
+    if (ro) {
+      ro.observe(img);
+      if (!parent._nkCreditImgs) { parent._nkCreditImgs = []; ro.observe(parent); }
+      parent._nkCreditImgs.push(img);
+    } else toggle(img);
     if (!img.complete) img.addEventListener('load', function () { toggle(img); }, { once: true });
     toggle(img);
   }
