@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.11.2 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.12.0 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,11 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.12.0 (Kevin, 06/12, Honor Pad 8) : tablette, Mobile L et desktop tactile (téléphone ≤ 479 px inchangé) : à l'arrivée
+ *   sur la section, elle prend la hauteur réelle de l'écran (barre du navigateur affichée ou repliée) et le contenu glisse
+ *   à sa place en 0,4 s ; pendant la section rien ne bouge (défilement verrouillé) ; plus de vide en bas, barre repliée.
+ *   Desktop tactile : un changement de hauteur seule (barre du navigateur) ne recalcule plus la page (remontée vers
+ *   « Ma philosophie » en paysage).
  * v1.11.2 (Kevin, 06/12, Honor Pad 8 en paysage = desktop) : texte trop long (05) sur un écran bas : zone limitée au-dessus
  *   du repère « Chapitre 0X », fondu, texte qui suit le doigt (molette : par pages) — tous formats, téléphone inchangé ;
  *   sécurités : un verrou du défilement laissé hors de la section se lève au premier contact, un passage bloqué > 3 s
@@ -635,7 +640,7 @@
         // (ou le 05 en remontant), sans jamais faire reculer la page
         onEnter: function (self) { firstReveal(); if (snapOk(self)) capMomentum(1); else if (touchSnapOk(self) && self.isActive) { setTouchLock(true); landAt(st.start + 2); if (cur !== 0 && !stepLock) go(0, -1); } },
         onEnterBack: function (self) { firstReveal(); if (snapOk(self)) capMomentum(-1); else if (touchSnapOk(self) && self.isActive) { setTouchLock(true); landAt(st.end - 4); if (cur !== N - 1 && !stepLock) go(N - 1, 1); } },
-        onToggle: function (self) { immersive(self.isActive); headerName(self.isActive); setTouchLock(self.isActive); requestAnimationFrame(function () { liveResize(); if (self.isActive && !DESK.matches && !MOBILE.matches) { fit(); if (started) layout(cur, false); } }); }, // 1.11.1 : tablette et Mobile L seulement (téléphone inchangé) : recalage sur la hauteur réelle à l'arrivée // 1.9.0 : hauteur en dvh rendue après chaque (dé)épinglage
+        onToggle: function (self) { immersive(self.isActive); headerName(self.isActive); setTouchLock(self.isActive); requestAnimationFrame(function () { liveResize(); if (self.isActive) adaptHeight(); }); }, // 1.12.0 : hauteur réelle à l'arrivée (tablette, Mobile L, desktop tactile) // 1.11.1 : tablette et Mobile L seulement (téléphone inchangé) : recalage sur la hauteur réelle à l'arrivée // 1.9.0 : hauteur en dvh rendue après chaque (dé)épinglage
         onRefresh: function () { var sp = spacer(); spMarginRem = sp ? (parseFloat(sp.style.marginTop) || 0) / rem() : 0; },
         onUpdate: function (self) {
           if (!started) return;
@@ -852,12 +857,26 @@
        redimensionnement, à chaque image : largeurs en %, hauteur rendue au style Webflow (100svh − menu), marge en rem,
        index recentré ; GSAP recalcule ensuite comme d'habitude. */
     var spMarginRem = 0, rzRaf = 0;
+    /* ---------- 1.12.0 (Kevin, 06/12) : hauteur réelle à l'arrivée (tablette, Mobile L, desktop tactile) ---------- */
+    var adaptH = 0, adaptTw = null;
+    function adaptOn() { return !MOBILE.matches && !FINE.matches && !hzOn(); }
+    function adaptHeight() {
+      if (!adaptOn() || !st || !st.isActive) return;
+      var target = Math.round(innerHeight - headH()), h0 = root.getBoundingClientRect().height;
+      adaptH = target;
+      if (Math.abs(target - h0) < 3) return;
+      if (adaptTw) adaptTw.kill();
+      var o = { h: h0 };
+      adaptTw = gsap.to(o, { h: target, duration: reduce ? 0 : 0.4, ease: 'power2.out',
+        onUpdate: function () { root.style.height = o.h + 'px'; fit(); if (started && !busy) layout(cur, false); },
+        onComplete: function () { adaptTw = null; liveResize(); fit(); } });
+    }
     function spacer() { var p = root.parentElement; return p && p.classList.contains('pin-spacer') ? p : null; }
     function liveResize() {
       if (!st) return;
       var sp = spacer();
       root.style.width = '100%'; root.style.maxWidth = '100%';
-      root.style.height = ''; root.style.maxHeight = '';
+      root.style.height = adaptH && adaptOn() ? adaptH + 'px' : ''; root.style.maxHeight = ''; // 1.12.0 : hauteur réelle gardée
       if (getComputedStyle(root).position === 'fixed') root.style.top = headH() + 'px';
       if (sp) { sp.style.width = '100%'; if (spMarginRem) sp.style.marginTop = spMarginRem + 'rem';
         // 1.9.0 : hauteur en dvh (barre du navigateur repliée) → l'enveloppe suit, la section suivante n'est pas recouverte
@@ -869,17 +888,18 @@
     // 1.9.2 (Kevin, S24 : « la barre du navigateur qui disparaît / réapparaît, c'est très désagréable ») : sur téléphone
     // tactile, un changement de hauteur seule (barre du navigateur) ne recalcule rien ; la section est en svh, fixe
     var rzW = innerWidth;
-    function barOnly() { var same = innerWidth === rzW; rzW = innerWidth; return same && !DESK.matches && !FINE.matches; }
+    function barOnly() { var same = innerWidth === rzW; rzW = innerWidth; return same && !FINE.matches; } // 1.12.0 : desktop tactile compris
     addEventListener('resize', function () { if (barOnly()) return; if (!rzRaf) rzRaf = requestAnimationFrame(function () { rzRaf = 0; liveResize(); }); });
     /* ---------- recalage de l'index au changement de taille ---------- */
     var rz, lastW = innerWidth, textW = 0;
     function resync(force) {
       if (busy) busy.progress(1);
       var tw = parts[0] && parts[0].text ? parts[0].text.getBoundingClientRect().width : 0;
+      if (innerWidth !== lastW) adaptH = 0; // 1.12.0 : largeur changée → hauteur réelle recalculée à la prochaine arrivée
       if (force || innerWidth !== lastW || Math.abs(tw - textW) > 0.5) { lastW = innerWidth; textW = tw; parts.forEach(function (pt, i) { applyJoin(pt); splitPart(pt); if (i !== cur) gsap.set(pt.lines.concat(pt.tlines), { yPercent: 0 }); }); }
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }
-    addEventListener('resize', function () { if (!DESK.matches && !FINE.matches && innerWidth === lastW) return; clearTimeout(rz); rz = setTimeout(resync, 150); });
+    addEventListener('resize', function () { if (!FINE.matches && innerWidth === lastW) return; clearTimeout(rz); rz = setTimeout(resync, 150); });
     // 1.8.8 : la largeur du texte peut changer sans que la fenêtre change (barre de défilement, police arrivée tard) :
     // les lignes découpées se recoupaient (mot seul sur sa ligne) → on redécoupe dès que la largeur réelle du texte change
     if (window.ResizeObserver && parts[0] && parts[0].text) {
@@ -891,7 +911,7 @@
     }
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { clearTimeout(rz); rz = setTimeout(function () { resync(true); }, 150); });
 
-    window.InstitutParcours = { version: '1.11.2', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.12.0', chapters: N, go: function (n) { go(n - 1); } };
   }
   // 1.8.8 (Kevin, 06/12 : « au rechargement, texte bizarre, lignes cassées ») : le découpage en lignes attend les polices
   // du titre et du texte ; découpées avec la police de secours, les lignes se recoupaient une fois Inter / Playfair arrivées
