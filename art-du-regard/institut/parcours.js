@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.10.1 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.10.2 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,10 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.10.2 (Kevin, 06/12 : « pas assez réactif, on dirait que ça lance une animation ; il faut se sentir libre de monter et
+ *   descendre le texte ») : au doigt, le texte qui dépasse suit le doigt en continu, avec un élan au lâcher ; le chapitre
+ *   change seulement par un glissement commencé quand le texte est en butée. Même écart (1,5rem) sous l'en-tête et
+ *   au-dessus de la barre du menu.
  * v1.10.1 (Kevin, 06/12) : téléphone, la section reprend tout l'écran (100svh) avec 4rem de marge en haut et en bas,
  *   que recouvrent l'en-tête et la barre du menu une fois épinglée (épinglage en haut de l'écran) ; citation du 03 centrée
  *   en hauteur dans son bloc ; sortie vers le haut depuis le 01 plus franche (85 % d'écran au lieu de 50 %) ;
@@ -256,14 +260,14 @@
       if (pt.paras.length) gsap.set(pt.paras, { y: 0 }); pt.off = 0; pt.tmax = 0;
     }
     function textMask(pt) {
-      var fade = 3 * rem(), top = pt.off > 1, bot = pt.off < pt.tmax - 1;
+      var fade = 2.5 * rem(), top = pt.off > 1, bot = pt.off < pt.tmax - 1;
       var m = 'linear-gradient(to bottom, ' + (top ? 'transparent 0, #000 ' + (fade * 0.6) + 'px' : '#000 0') + ', ' + (bot ? '#000 calc(100% - ' + fade + 'px), transparent 100%' : '#000 100%') + ')';
       pt.text.style.webkitMaskImage = pt.text.style.maskImage = m;
     }
     function textFit(pt) {
       if (!pt.text || !MOBILE.matches || hzOn()) return;
       var rt = root.getBoundingClientRect(), tr = pt.text.getBoundingClientRect(), top = tr.top - rt.top;
-      var lim = rt.height - 4 * rem() - 1.25 * rem(); // 1.10.1 : au-dessus de la marge du bas (barre du menu)
+      var lim = rt.height - 4 * rem() - 1.5 * rem(); // 1.10.2 : 1,5rem au-dessus de la barre du menu (même écart que sous l'en-tête)
       if (compact && pt.marker) lim = pt.marker.getBoundingClientRect().top - rt.top - 1.25 * rem();
       var zone = Math.floor(lim - top);
       if (tr.height <= zone || zone < 60) return;
@@ -744,20 +748,38 @@
     /* ---------- 1.8.7 (Kevin, 06/12) : tablette (et Mobile L), au doigt : un glissement = un chapitre, mêmes règles qu'à la
        molette (défilement natif bloqué dans la section, geste fait pendant un passage mémorisé, sortie d'un seul geste
        aux deux bouts). Mobile (≤ 479 px) inchangé : il sera repris à part. ---------- */
-    var ty0 = null, tx0 = 0, tt0 = 0;
+    var ty0 = null, tx0 = 0, tt0 = 0, tG = 0, tOff0 = 0, tLy = 0, tLt = 0, tV = 0; // 1.10.2 : tG 1 = le geste fait défiler le texte, 2 = chapitre
     function touchOn() { return inSection(); } // 1.9.3 : téléphone compris
     addEventListener('touchstart', function (e) {
       if (!touchOn() || e.touches.length !== 1) { ty0 = null; return; }
       ty0 = e.touches[0].clientY; tx0 = e.touches[0].clientX; tt0 = performance.now();
+      var pt0 = parts[cur]; tG = 0; tOff0 = pt0 ? pt0.off : 0; tLy = ty0; tLt = tt0; tV = 0;
+      if (pt0 && pt0.tmax) gsap.killTweensOf(pt0.paras); // on rattrape le texte en plein élan
       setTouchLock(true); // entrée par un saut (Précédent, ancre) : verrou posé au premier contact
     }, { passive: true });
     addEventListener('touchmove', function (e) {
       if (ty0 === null || !touchOn()) return;
       if (e.cancelable) e.preventDefault(); // pas de défilement libre (ni élan) dans la section
+      // 1.10.2 : le texte qui dépasse suit le doigt (sauf s'il est déjà en butée dans ce sens : geste de chapitre)
+      var y = e.touches[0].clientY, dy = ty0 - y, pt = parts[cur], now = performance.now();
+      if (!tG && Math.abs(dy) > 6) {
+        var canText = pt && pt.tmax && MOBILE.matches && !hzOn() && !stepLock && ((dy > 0 && tOff0 < pt.tmax - 1) || (dy < 0 && tOff0 > 1));
+        tG = canText ? 1 : 2;
+      }
+      if (tG === 1) {
+        var dt = Math.max(1, now - tLt); tV = 0.8 * ((tLy - y) / dt) + 0.2 * tV; tLy = y; tLt = now;
+        pt.off = Math.max(0, Math.min(pt.tmax, tOff0 + dy)); gsap.set(pt.paras, { y: -pt.off }); textMask(pt);
+      }
     }, { passive: false });
     addEventListener('touchend', function (e) {
       if (ty0 === null) return;
       var t = e.changedTouches[0], dy = ty0 - t.clientY, dx = tx0 - t.clientX; ty0 = null;
+      if (tG === 1) { // 1.10.2 : élan au lâcher (vitesse du doigt × 300 ms), jamais de changement de chapitre
+        var ptE = parts[cur], v = performance.now() - tLt > 90 ? 0 : tV;
+        if (ptE && ptE.tmax) { ptE.off = Math.max(0, Math.min(ptE.tmax, ptE.off + v * 300)); gsap.to(ptE.paras, { y: -ptE.off, duration: 0.6, ease: 'power3.out', overwrite: true }); textMask(ptE); }
+        tG = 0; return;
+      }
+      tG = 0;
       // 1.9.3 : glissement franc (≥ 40 px) ou petit coup de doigt rapide (≥ 20 px en moins de 250 ms)
       var quick = performance.now() - tt0 < 250 && Math.abs(dy) >= 20;
       if (!touchOn() || (Math.abs(dy) < 40 && !quick) || Math.abs(dy) < Math.abs(dx) * 1.2) return;
@@ -840,7 +862,7 @@
     }
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { clearTimeout(rz); rz = setTimeout(function () { resync(true); }, 150); });
 
-    window.InstitutParcours = { version: '1.10.1', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.10.2', chapters: N, go: function (n) { go(n - 1); } };
   }
   // 1.8.8 (Kevin, 06/12 : « au rechargement, texte bizarre, lignes cassées ») : le découpage en lignes attend les polices
   // du titre et du texte ; découpées avec la police de secours, les lignes se recoupaient une fois Inter / Playfair arrivées
