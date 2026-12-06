@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.9.0 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.9.1 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,8 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.9.1 (Kevin, 06/12) : retour au mobile d'avant (chapitres empilés, comme la 1.8.8) ; la bande horizontale n'est active
+ *   que si la racine porte data-parcours-mobile="horizontal" (version d'essai gardée) ; hauteur en dvh suivie conservée.
  * v1.9.0 (Kevin, 06/12) : mobile = bande horizontale photo + récit (10 écrans) qui suit le défilement et se cale sur
  *   l'écran le plus proche ; filet de progression ; hauteur en dvh suivie (barre du navigateur repliée, tablette et mobile).
  * v1.8.8 (Kevin, 06/12) : desktop, texte toujours 4,5rem sous son titre (même écart à chaque chapitre, comme le 05) ;
@@ -132,10 +134,11 @@
     /* ---------- 1.9.0 (Kevin, 06/12) : mobile = bande horizontale de 10 écrans (photo 01, récit 01, photo 02…) qui suit le
        défilement en continu et se cale sur l'écran le plus proche au relâchement ; plus de problème de hauteur ---------- */
     var chaptersEl = root.querySelector('.parcours__chapters'), P = N * 2, trackTo = null, hzState = null;
-    function hzOn() { return MOBILE.matches && !!chaptersEl && !!window.ScrollTrigger; }
+    var HZ = root.getAttribute('data-parcours-mobile') === 'horizontal'; // 1.9.1 : bande horizontale sur option
+    function hzOn() { return HZ && MOBILE.matches && !!chaptersEl && !!window.ScrollTrigger; }
     var progEl = document.createElement('div'), progFill = document.createElement('div');
     progEl.className = 'parcours__progress'; progFill.className = 'parcours__progress-fill';
-    progEl.setAttribute('aria-hidden', 'true'); progEl.appendChild(progFill); root.appendChild(progEl);
+    progEl.setAttribute('aria-hidden', 'true'); progEl.appendChild(progFill); if (HZ) root.appendChild(progEl);
     gsap.set(progFill, { scaleX: 0 });
     function fit() {
       root.style.setProperty('--parcours-lift', '0px');
@@ -679,7 +682,7 @@
     }
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { clearTimeout(rz); rz = setTimeout(function () { resync(true); }, 150); });
 
-    window.InstitutParcours = { version: '1.9.0', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.9.1', chapters: N, go: function (n) { go(n - 1); } };
   }
   // 1.8.8 (Kevin, 06/12 : « au rechargement, texte bizarre, lignes cassées ») : le découpage en lignes attend les polices
   // du titre et du texte ; découpées avec la police de secours, les lignes se recoupaient une fois Inter / Playfair arrivées
