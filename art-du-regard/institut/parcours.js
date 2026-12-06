@@ -15,7 +15,8 @@
  * v1.10.3 (Kevin, 06/12 : « un gros swipe vers le haut depuis les sections du dessous : gros tremblement des textes et de
  *   la photo en arrivant sur le parcours ») : au doigt, un lancer ne fait plus défiler les chapitres un par un (chaque
  *   palier franchi lançait un passage aussitôt interrompu) ; en entrant avec de l'élan, la page se pose net au bord de la
- *   section (05 en remontant, 01 en descendant), sans défilement animé qui se battait avec l'élan.
+ *   section (05 en remontant, 01 en descendant), sans défilement animé qui se battait avec l'élan ; un saut par-dessus la
+ *   section (ancre, retour en haut) ne s'y pose plus.
  * v1.10.2 (Kevin, 06/12 : « pas assez réactif, on dirait que ça lance une animation ; il faut se sentir libre de monter et
  *   descendre le texte ») : au doigt, le texte qui dépasse suit le doigt en continu, avec un élan au lâcher ; le chapitre
  *   change seulement par un glissement commencé quand le texte est en butée. Même écart (1,5rem) sous l'en-tête et
@@ -617,8 +618,8 @@
         // 1.8.0 : en entrant avec de l'élan (molette / trackpad), on cale sur le 01 (ou le 05 en remontant) : l'élan ne traverse plus les chapitres
         // 1.8.3 : l'élan n'est plus recadré en arrière (secousse) : il est seulement plafonné pour finir en douceur dans le 01
         // (ou le 05 en remontant), sans jamais faire reculer la page
-        onEnter: function (self) { firstReveal(); if (snapOk(self)) capMomentum(1); else if (touchSnapOk(self)) { setTouchLock(true); landAt(st.start + 2); if (cur !== 0 && !stepLock) go(0, -1); } },
-        onEnterBack: function (self) { firstReveal(); if (snapOk(self)) capMomentum(-1); else if (touchSnapOk(self)) { setTouchLock(true); landAt(st.end - 4); if (cur !== N - 1 && !stepLock) go(N - 1, 1); } },
+        onEnter: function (self) { firstReveal(); if (snapOk(self)) capMomentum(1); else if (touchSnapOk(self) && self.isActive) { setTouchLock(true); landAt(st.start + 2); if (cur !== 0 && !stepLock) go(0, -1); } },
+        onEnterBack: function (self) { firstReveal(); if (snapOk(self)) capMomentum(-1); else if (touchSnapOk(self) && self.isActive) { setTouchLock(true); landAt(st.end - 4); if (cur !== N - 1 && !stepLock) go(N - 1, 1); } },
         onToggle: function (self) { immersive(self.isActive); headerName(self.isActive); setTouchLock(self.isActive); requestAnimationFrame(liveResize); }, // 1.9.0 : hauteur en dvh rendue après chaque (dé)épinglage
         onRefresh: function () { var sp = spacer(); spMarginRem = sp ? (parseFloat(sp.style.marginTop) || 0) / rem() : 0; },
         onUpdate: function (self) {
