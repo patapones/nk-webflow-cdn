@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.10.0 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.10.1 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,9 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.10.1 (Kevin, 06/12) : téléphone, la section reprend tout l'écran (100svh) avec 4rem de marge en haut et en bas,
+ *   que recouvrent l'en-tête et la barre du menu une fois épinglée (épinglage en haut de l'écran) ; citation du 03 centrée
+ *   en hauteur dans son bloc ; sortie vers le haut depuis le 01 plus franche (85 % d'écran au lieu de 50 %).
  * v1.10.0 (Kevin, 06/12) : téléphone (≤ 479 px) : en-tête et barre du menu restent affichés (fin de l'immersion) ; la section
  *   commence sous l'en-tête, qui en devient le haut : en entrant, il prend la couleur de la bande et le logo roule vers le
  *   nom « Valérie Ducousso-Gruss » (Playfair), les deux points apparaissent dessus / dessous ; retour au logo en sortant.
@@ -182,7 +185,7 @@
       return svhProbe.getBoundingClientRect().height || innerHeight;
     }
     function setCompact() {
-      var on = MOBILE.matches && !hzOn() && root.offsetHeight < 470; // 1.10.0 : hauteur de la section (en svh, stable), en-tête et menu déduits
+      var on = MOBILE.matches && !hzOn() && root.offsetHeight - 8 * rem() < 470; // 1.10.1 : hauteur utile (svh, stable) hors marges de l'en-tête et du menu
       if (on === compact) return false;
       compact = on; root.classList.toggle('is-compact', on); CMP.forEach(function (el) { el.classList.toggle('is-compact', on); }); // racine : fond blanc (Kevin)
       return true;
@@ -193,7 +196,7 @@
       // la bascule change la largeur du texte : lignes redécoupées à la nouvelle largeur (sinon lignes cassées)
       if (cmpChanged) parts.forEach(function (pt, i) { if (pt.splits && pt.splits.length) { splitPart(pt); if (i !== cur) gsap.set(pt.lines.concat(pt.tlines), { yPercent: 0 }); } });
       root.style.setProperty('--parcours-lift', '0px');
-      parts.forEach(function (pt) { if (pt.text) pt.text.style.top = ''; });
+      parts.forEach(function (pt) { if (pt.text) pt.text.style.top = ''; if (pt.head && pt.head.classList.contains('parcours__quote')) pt.head.style.top = ''; });
       // 1.8.8 (Kevin, 06/12) : desktop, même écart titre → texte à tous les chapitres (celui du 05 : 4,5rem), quelle que soit
       // la hauteur de l'écran ou le nombre de lignes du titre ; le 03 (citation) n'a pas de titre et ne bouge pas
       if (DESK.matches) {
@@ -230,6 +233,16 @@
       // ne touche pas Précédent / Suivant (choix de Kevin : « photo un peu plus courte ») ; texte à sa taille
       // 1.10.0 : photo à hauteur fixe (plus de remontée) ; le texte trop long défile au geste (textFit)
       pass(); parts.forEach(textFit);
+      // 1.10.1 (Kevin) : citation seule (03) centrée en hauteur dans son bloc : sous la bande (ou la marge du haut sans
+      // photo) jusqu'à la marge du bas (ou le repère sans photo)
+      var rq = root.getBoundingClientRect(), bgEl = root.querySelector('.parcours__bg');
+      parts.forEach(function (pt) {
+        if (!pt.head || pt.text || !pt.head.classList.contains('parcours__quote')) return;
+        var zt = compact || !bgEl ? 4 * rem() : bgEl.getBoundingClientRect().bottom - rq.top;
+        var zb = compact && pt.marker ? pt.marker.getBoundingClientRect().top - rq.top - 1.25 * rem() : rq.height - 4 * rem();
+        var qh = pt.head.getBoundingClientRect().height;
+        pt.head.style.top = Math.round(zt + Math.max(0, (zb - zt - qh) / 2)) + 'px';
+      });
       if (cmpChanged && started) layout(cur, false);
     }
     /* ---------- 1.10.0 (Kevin, 06/12) : texte qui dépasse → zone limitée, fondu en bas, défilement au geste ---------- */
@@ -246,7 +259,7 @@
     function textFit(pt) {
       if (!pt.text || !MOBILE.matches || hzOn()) return;
       var rt = root.getBoundingClientRect(), tr = pt.text.getBoundingClientRect(), top = tr.top - rt.top;
-      var lim = rt.height - 1.25 * rem();
+      var lim = rt.height - 4 * rem() - 1.25 * rem(); // 1.10.1 : au-dessus de la marge du bas (barre du menu)
       if (compact && pt.marker) lim = pt.marker.getBoundingClientRect().top - rt.top - 1.25 * rem();
       var zone = Math.floor(lim - top);
       if (tr.height <= zone || zone < 60) return;
@@ -575,7 +588,7 @@
       if (dir > 0) { var lim = st.start + seg() * 0.45; if (t > lim) L.scrollTo(Math.max(lim, cur0)); }
       else { var lim2 = st.end - seg() * 0.45; if (t < lim2) L.scrollTo(Math.min(lim2, cur0)); }
     }
-    function headH() { return MOBILE.matches && hzOn() ? 0 : (TABLET.matches ? 4 : 5.5) * rem(); } // 1.10.0 : téléphone, sous l'en-tête (4rem)
+    function headH() { return MOBILE.matches ? 0 : (TABLET.matches ? 4 : 5.5) * rem(); } // 1.10.1 : téléphone, en haut de l'écran (marges de 4rem sous les barres)
     function seg() { return Math.max(innerHeight * 0.85, 400); }
     if (ST) {
       if (gsap.registerPlugin) gsap.registerPlugin(ST);
@@ -668,7 +681,7 @@
       n = Math.max(-1, Math.min(N, n));
       // 1.8.5 (Kevin, 06/12 : « il faut deux coups de molette pour sortir ») : la sortie va franchement dans la section
       // voisine (une demi-hauteur d'écran), au lieu de s'arrêter au bord exact de la zone épinglée où rien ne bouge
-      var out = innerHeight * 0.5;
+      var out = innerHeight * (n < 0 && MOBILE.matches ? 0.85 : 0.5); // 1.10.1 : téléphone, sortie vers le haut franche (Kevin)
       var y = n >= N ? st.end + out : (n < 0 ? Math.max(0, st.start - out) : (fromEnd ? st.end - 4 : st.start + (n + 0.02) * seg()));
       var fired = false; function end() { if (!fired) { fired = true; if (done) done(); } }
       if (window.NK && NK.lenis) NK.lenis.scrollTo(y, { duration: 0.9, onComplete: end }); else scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' });
@@ -823,7 +836,7 @@
     }
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { clearTimeout(rz); rz = setTimeout(function () { resync(true); }, 150); });
 
-    window.InstitutParcours = { version: '1.10.0', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.10.1', chapters: N, go: function (n) { go(n - 1); } };
   }
   // 1.8.8 (Kevin, 06/12 : « au rechargement, texte bizarre, lignes cassées ») : le découpage en lignes attend les polices
   // du titre et du texte ; découpées avec la police de secours, les lignes se recoupaient une fois Inter / Playfair arrivées
