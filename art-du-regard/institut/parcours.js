@@ -15,6 +15,7 @@
  * v1.9.2 (Kevin, 06/12, maquette « Parcours · chapitre 05 · mobile » 390 × 600) : téléphones bas (écran visible < 600 px,
  *   mesuré en svh) : version sans photo — classe combo is-compact posée sur bande, photo, index, titre, citation, texte et repère
  *   (styles dans le Designer, palier Mobile) ; l'index prend la hauteur de sa propre boîte au lieu de celle de la photo.
+ *   Téléphone : hauteur de la section revenue en svh (fixe) et changements de hauteur seule (barre du navigateur) ignorés.
  * v1.9.1 (Kevin, 06/12) : retour au mobile d'avant (chapitres empilés, comme la 1.8.8) ; la bande horizontale n'est active
  *   que si la racine porte data-parcours-mobile="horizontal" (version d'essai gardée) ; hauteur en dvh suivie conservée.
  * v1.9.0 (Kevin, 06/12) : mobile = bande horizontale photo + récit (10 écrans) qui suit le défilement et se cale sur
@@ -163,6 +164,8 @@
     }
     function fit() {
       var cmpChanged = setCompact();
+      // la bascule change la largeur du texte : lignes redécoupées à la nouvelle largeur (sinon lignes cassées)
+      if (cmpChanged) parts.forEach(function (pt, i) { if (pt.splits && pt.splits.length) { splitPart(pt); if (i !== cur) gsap.set(pt.lines.concat(pt.tlines), { yPercent: 0 }); } });
       root.style.setProperty('--parcours-lift', '0px');
       parts.forEach(function (pt) { if (pt.text) pt.text.style.top = ''; });
       // 1.8.8 (Kevin, 06/12) : desktop, même écart titre → texte à tous les chapitres (celui du 05 : 4,5rem), quelle que soit
@@ -685,7 +688,11 @@
       if (DESK.matches) fit();
       if (started && !busy) layout(cur, false);
     }
-    addEventListener('resize', function () { if (!rzRaf) rzRaf = requestAnimationFrame(function () { rzRaf = 0; liveResize(); }); });
+    // 1.9.2 (Kevin, S24 : « la barre du navigateur qui disparaît / réapparaît, c'est très désagréable ») : sur téléphone
+    // tactile, un changement de hauteur seule (barre du navigateur) ne recalcule rien ; la section est en svh, fixe
+    var rzW = innerWidth;
+    function barOnly() { var same = innerWidth === rzW; rzW = innerWidth; return same && MOBILE.matches && !FINE.matches; }
+    addEventListener('resize', function () { if (barOnly()) return; if (!rzRaf) rzRaf = requestAnimationFrame(function () { rzRaf = 0; liveResize(); }); });
     /* ---------- recalage de l'index au changement de taille ---------- */
     var rz, lastW = innerWidth, textW = 0;
     function resync(force) {
@@ -694,7 +701,7 @@
       if (force || innerWidth !== lastW || Math.abs(tw - textW) > 0.5) { lastW = innerWidth; textW = tw; parts.forEach(function (pt, i) { splitPart(pt); if (i !== cur) gsap.set(pt.lines.concat(pt.tlines), { yPercent: 0 }); }); }
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }
-    addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(resync, 150); });
+    addEventListener('resize', function () { if (MOBILE.matches && !FINE.matches && innerWidth === lastW) return; clearTimeout(rz); rz = setTimeout(resync, 150); });
     // 1.8.8 : la largeur du texte peut changer sans que la fenêtre change (barre de défilement, police arrivée tard) :
     // les lignes découpées se recoupaient (mot seul sur sa ligne) → on redécoupe dès que la largeur réelle du texte change
     if (window.ResizeObserver && parts[0] && parts[0].text) {
