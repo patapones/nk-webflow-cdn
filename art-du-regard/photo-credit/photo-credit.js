@@ -15,6 +15,8 @@
  * - Affiché si la photo mesure au moins MIN_W × MIN_H px à l'écran (recalculé quand elle change de taille).
  * - Jamais dans un texte (pastilles de la phrase « Pour qui »), ni dans les menus ([data-megamenu], [data-mnav-root] :
  *   vignettes couvertes par les mentions légales, choix de Kevin), ni sur [data-no-credit].
+ * - Jamais dans l'en-tête d'une page (section section--…hero : accueil, fiches, L'institut, Prestations, pages
+ *   locales, Contact…) : Kevin, 06/12 : « inutile sur les photos de hero header, pour ne pas dénaturer le visuel ».
  * - Calé sur le bord réel de la photo, pas sur celui du parent : si le parent est plus grand (colonne avec gouttière,
  *   vignettes posées en absolu dans une scène), right / bottom sont recalculés en px (géométrie de mise en page, hors
  *   transformations) ; une photo qui déborde de son cadre (zoom, parallaxe) garde le crédit au bord du cadre.
@@ -89,6 +91,12 @@
     entries.forEach(function (e) { toggle(e.target._nkCreditImg || e.target); });
   }) : null;
 
+  var HERO = /(^|\s)section--[\w-]*hero(\s|$)/;
+  function inHero(img) {
+    var sec = img.closest('section');
+    return !!(sec && (HERO.test(sec.className) || sec.hasAttribute('data-hero')));
+  }
+
   function toggle(img) {
     var c = img._nkCredit;
     if (!c) return;
@@ -126,7 +134,7 @@
     if (img._nkCredit || img.dataset.nkCredit === 'non') return;
     var parent = img.parentElement;
     if (!parent || img.closest('[data-no-credit], [data-pour-qui-phrase], [data-megamenu], [data-mnav-root]') || img.hasAttribute('data-pour-qui-pill') ||
-        TEXTY.test(parent.tagName)) { img.dataset.nkCredit = 'non'; return; }
+        TEXTY.test(parent.tagName) || inHero(img)) { img.dataset.nkCredit = 'non'; return; }
     if (!isAdeline(img)) return; // pas (encore) reconnue : on réessaiera si sa source change
     var inLink = !!img.closest('a, button, label');
     var c = document.createElement(inLink ? 'span' : 'a');
