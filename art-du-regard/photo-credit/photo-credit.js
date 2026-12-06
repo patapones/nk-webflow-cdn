@@ -27,7 +27,7 @@
   'use strict';
 
   var URL = 'https://www.adelineeste.com/';
-  var TEXT = 'Crédit photo : Adeline Este';
+  var TEXT = 'Photographe\u00a0: Adeline Este'; // Kevin, 06/12 : « Photographe » plutôt que « Crédit photo »
   var MIN_W = 240, MIN_H = 160;
 
   // Noms terminés par « -biscarrosse » (suffixe retiré ici), puis les autres.
