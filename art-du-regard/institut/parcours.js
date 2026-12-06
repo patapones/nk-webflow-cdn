@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.11.1 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.11.2 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,10 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.11.2 (Kevin, 06/12, Honor Pad 8 en paysage = desktop) : texte trop long (05) sur un écran bas : zone limitée au-dessus
+ *   du repère « Chapitre 0X », fondu, texte qui suit le doigt (molette : par pages) — tous formats, téléphone inchangé ;
+ *   sécurités : un verrou du défilement laissé hors de la section se lève au premier contact, un passage bloqué > 3 s
+ *   se débloque (Kevin : « remonté violemment, la moitié de la section affichée, bloqué »).
  * v1.11.1 (Kevin, 06/12, Honor Pad 8 : « barre du navigateur repliée : trou sous la section ») : tablette en hauteur dvh
  *   (le verrou au doigt empêche la barre de bouger pendant l'épinglage) ; à l'arrivée sur la section (480–991 px),
  *   mise en page recalée une fois sur la hauteur réelle (positions, zone de texte, index). Téléphone inchangé.
@@ -224,6 +228,7 @@
           if (pt.text && pt.head && pt.head.classList.contains('parcours__title'))
             pt.text.style.top = Math.round(pt.head.getBoundingClientRect().bottom - rt0 + 4.5 * rem()) + 'px';
         });
+        parts.forEach(textFit); // 1.11.2 : écran bas, texte limité au-dessus du repère
         return;
       }
       if (!MOBILE.matches) { parts.forEach(textFit); return; } // 1.11.0 : tablette, texte qui défile s'il dépasse
@@ -276,10 +281,14 @@
       pt.text.style.webkitMaskImage = pt.text.style.maskImage = m;
     }
     function textFit(pt) {
-      if (!pt.text || DESK.matches || hzOn()) return; // 1.11.0 : téléphone et tablette
+      if (!pt.text || hzOn()) return; // 1.11.2 : tous formats
       var rt = root.getBoundingClientRect(), tr = pt.text.getBoundingClientRect(), top = tr.top - rt.top;
-      var lim = rt.height - 4 * rem() - 1.5 * rem(); // 1.10.2 : 1,5rem au-dessus de la barre du menu (même écart que sous l'en-tête)
+      var lim = rt.height - (DESK.matches ? 0 : 4 * rem()) - 1.5 * rem(); // 1.10.2 : 1,5rem au-dessus de la barre du menu (desktop : du bas)
       if (compact && pt.marker) lim = pt.marker.getBoundingClientRect().top - rt.top - 1.25 * rem();
+      else if (pt.marker) { // 1.11.2 : repère « Chapitre 0X » sous le texte, dans la même colonne (desktop) : le texte s'arrête au-dessus
+        var mr = pt.marker.getBoundingClientRect();
+        if (mr.left < tr.right && mr.right > tr.left && mr.top - rt.top > top) lim = Math.min(lim, mr.top - rt.top - 1.5 * rem());
+      }
       var zone = Math.floor(lim - top);
       if (tr.height <= zone || zone < 60) return;
       pt.text.style.height = zone + 'px'; pt.text.style.overflow = 'hidden';
@@ -292,7 +301,7 @@
     }
     // un geste fait d'abord défiler le texte du chapitre s'il en reste ; renvoie true si le geste est consommé
     function textStep(dir) {
-      var pt = parts[cur]; if (!pt || !pt.tmax || DESK.matches || hzOn()) return false;
+      var pt = parts[cur]; if (!pt || !pt.tmax || hzOn()) return false;
       if (dir > 0 && pt.off >= pt.tmax - 1) return false;
       if (dir < 0 && pt.off <= 1) return false;
       var lh = parseFloat(getComputedStyle(pt.paras[0] || pt.text).lineHeight) || 20;
@@ -769,6 +778,8 @@
     var ty0 = null, tx0 = 0, tt0 = 0, tG = 0, tOff0 = 0, tLy = 0, tLt = 0, tV = 0; // 1.10.2 : tG 1 = le geste fait défiler le texte, 2 = chapitre
     function touchOn() { return inSection(); } // 1.9.3 : téléphone compris
     addEventListener('touchstart', function (e) {
+      if (touchLock && !inSection()) setTouchLock(false); // 1.11.2 : sécurité, jamais de défilement bloqué hors de la section
+      if (stepLock && performance.now() - stepT0 > 3000) stepLock = false; // 1.11.2 : passage resté bloqué
       if (!touchOn() || e.touches.length !== 1) { ty0 = null; return; }
       ty0 = e.touches[0].clientY; tx0 = e.touches[0].clientX; tt0 = performance.now();
       var pt0 = parts[cur]; tG = 0; tOff0 = pt0 ? pt0.off : 0; tLy = ty0; tLt = tt0; tV = 0;
@@ -781,7 +792,7 @@
       // 1.10.2 : le texte qui dépasse suit le doigt (sauf s'il est déjà en butée dans ce sens : geste de chapitre)
       var y = e.touches[0].clientY, dy = ty0 - y, pt = parts[cur], now = performance.now();
       if (!tG && Math.abs(dy) > 6) {
-        var canText = pt && pt.tmax && !DESK.matches && !hzOn() && !stepLock && ((dy > 0 && tOff0 < pt.tmax - 1) || (dy < 0 && tOff0 > 1));
+        var canText = pt && pt.tmax && !hzOn() && !stepLock && ((dy > 0 && tOff0 < pt.tmax - 1) || (dy < 0 && tOff0 > 1));
         tG = canText ? 1 : 2;
       }
       if (tG === 1) {
@@ -880,7 +891,7 @@
     }
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { clearTimeout(rz); rz = setTimeout(function () { resync(true); }, 150); });
 
-    window.InstitutParcours = { version: '1.11.1', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.11.2', chapters: N, go: function (n) { go(n - 1); } };
   }
   // 1.8.8 (Kevin, 06/12 : « au rechargement, texte bizarre, lignes cassées ») : le découpage en lignes attend les polices
   // du titre et du texte ; découpées avec la police de secours, les lignes se recoupaient une fois Inter / Playfair arrivées
