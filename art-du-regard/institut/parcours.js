@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.10.2 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.10.3 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,10 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.10.3 (Kevin, 06/12 : « un gros swipe vers le haut depuis les sections du dessous : gros tremblement des textes et de
+ *   la photo en arrivant sur le parcours ») : au doigt, un lancer ne fait plus défiler les chapitres un par un (chaque
+ *   palier franchi lançait un passage aussitôt interrompu) ; en entrant avec de l'élan, la page se pose net au bord de la
+ *   section (05 en remontant, 01 en descendant), sans défilement animé qui se battait avec l'élan.
  * v1.10.2 (Kevin, 06/12 : « pas assez réactif, on dirait que ça lance une animation ; il faut se sentir libre de monter et
  *   descendre le texte ») : au doigt, le texte qui dépasse suit le doigt en continu, avec un élan au lâcher ; le chapitre
  *   change seulement par un glissement commencé quand le texte est en butée. Même écart (1,5rem) sous l'en-tête et
@@ -581,6 +585,12 @@
     var ST = window.ScrollTrigger, st = null, TABLET = matchMedia('(max-width: 991px)');
     var FINE = matchMedia('(pointer: fine)');
     function snapOk(self) { return !reduce && FINE.matches && !MOBILE.matches && Math.abs(self.getVelocity()) > 50; }
+    // 1.10.3 : lancer au doigt (vitesse forte) : pas de passage de chapitre à chaque palier franchi
+    function flinging(self) { return !FINE.matches && Math.abs(self.getVelocity()) > 900; }
+    // pose immédiate (sans animation) : un défilement animé se battait avec l'élan natif → tremblement
+    function landAt(y) {
+      if (window.NK && NK.lenis) NK.lenis.scrollTo(y, { immediate: true, force: true }); else scrollTo(0, y);
+    }
     function touchSnapOk(self) { return !reduce && !FINE.matches && !hzOn() && Math.abs(self.getVelocity()) > 50; }
     // 1.9.3 : écran tactile, section épinglée → défilement natif verrouillé (coupe l'élan, plus de chapitres sautés) ;
     // les pas (stepTo) défilent par le script, ce que overflow: hidden n'empêche pas
@@ -607,15 +617,15 @@
         // 1.8.0 : en entrant avec de l'élan (molette / trackpad), on cale sur le 01 (ou le 05 en remontant) : l'élan ne traverse plus les chapitres
         // 1.8.3 : l'élan n'est plus recadré en arrière (secousse) : il est seulement plafonné pour finir en douceur dans le 01
         // (ou le 05 en remontant), sans jamais faire reculer la page
-        onEnter: function (self) { firstReveal(); if (snapOk(self)) capMomentum(1); else if (touchSnapOk(self) && !stepLock) stepTo(0); },
-        onEnterBack: function (self) { firstReveal(); if (snapOk(self)) capMomentum(-1); else if (touchSnapOk(self) && !stepLock) stepTo(N - 1, true); },
+        onEnter: function (self) { firstReveal(); if (snapOk(self)) capMomentum(1); else if (touchSnapOk(self)) { setTouchLock(true); landAt(st.start + 2); if (cur !== 0 && !stepLock) go(0, -1); } },
+        onEnterBack: function (self) { firstReveal(); if (snapOk(self)) capMomentum(-1); else if (touchSnapOk(self)) { setTouchLock(true); landAt(st.end - 4); if (cur !== N - 1 && !stepLock) go(N - 1, 1); } },
         onToggle: function (self) { immersive(self.isActive); headerName(self.isActive); setTouchLock(self.isActive); requestAnimationFrame(liveResize); }, // 1.9.0 : hauteur en dvh rendue après chaque (dé)épinglage
         onRefresh: function () { var sp = spacer(); spMarginRem = sp ? (parseFloat(sp.style.marginTop) || 0) / rem() : 0; },
         onUpdate: function (self) {
           if (!started) return;
           if (hzOn()) { applyHz(self.progress); return; }
           var f = self.progress * N, n = Math.min(N - 1, Math.floor(f));
-          if (n !== cur && !stepScrolling) go(n, n > cur ? 1 : -1); // pendant un pas, le chapitre est déjà lancé
+          if (n !== cur && !stepScrolling && !flinging(self)) go(n, n > cur ? 1 : -1); // pendant un pas, le chapitre est déjà lancé ; 1.10.3 : rien pendant un lancer au doigt
         }
       });
       paused.view = true; // pas de minuteur : c'est le défilement qui fait avancer
@@ -862,7 +872,7 @@
     }
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { clearTimeout(rz); rz = setTimeout(function () { resync(true); }, 150); });
 
-    window.InstitutParcours = { version: '1.10.2', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.10.3', chapters: N, go: function (n) { go(n - 1); } };
   }
   // 1.8.8 (Kevin, 06/12 : « au rechargement, texte bizarre, lignes cassées ») : le découpage en lignes attend les polices
   // du titre et du texte ; découpées avec la police de secours, les lignes se recoupaient une fois Inter / Playfair arrivées
