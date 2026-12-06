@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.8.5 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.8.6 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,7 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.8.6 (Kevin, 06/12) : redimensionnement fluide (bloc épinglé et enveloppe remis en % / rem à chaque image, index recentré).
  * v1.8.5 (Kevin, 06/12) : sortie de la section en un seul geste, en haut comme en bas (défilement d'une demi-hauteur d'écran
  *   dans la section voisine ; un geste mémorisé au 01 vers le haut fait sortir au lieu de ramener au 01).
  * v1.8.4 (Kevin, 06/12) : moins de latence à la souris : geste fait pendant un passage mémorisé et joué aussitôt après,
@@ -423,6 +424,7 @@
         // (ou le 05 en remontant), sans jamais faire reculer la page
         onEnter: function (self) { firstReveal(); if (snapOk(self)) capMomentum(1); }, onEnterBack: function (self) { firstReveal(); if (snapOk(self)) capMomentum(-1); },
         onToggle: function (self) { immersive(self.isActive); },
+        onRefresh: function () { var sp = spacer(); spMarginRem = sp ? (parseFloat(sp.style.marginTop) || 0) / rem() : 0; },
         onUpdate: function (self) {
           if (!started) return;
           var f = self.progress * N, n = Math.min(N - 1, Math.floor(f));
@@ -533,6 +535,23 @@
     root.addEventListener('pointercancel', function () { sx = null; });
     root.style.touchAction = 'pan-y';
 
+    /* ---------- 1.8.6 (Kevin, 06/12 : « au redimensionnement on perd la fluidité de Tambien ») ----------
+       L'épinglage de GSAP fige le bloc et son enveloppe en pixels (largeur, hauteur, marge) jusqu'à son recalcul, après le
+       redimensionnement : le bloc restait à 1425 px pendant que la page suivait Fluent, puis sautait. Pendant le
+       redimensionnement, à chaque image : largeurs en %, hauteur rendue au style Webflow (100svh − menu), marge en rem,
+       index recentré ; GSAP recalcule ensuite comme d'habitude. */
+    var spMarginRem = 0, rzRaf = 0;
+    function spacer() { var p = root.parentElement; return p && p.classList.contains('pin-spacer') ? p : null; }
+    function liveResize() {
+      if (!st) return;
+      var sp = spacer();
+      root.style.width = '100%'; root.style.maxWidth = '100%';
+      root.style.height = ''; root.style.maxHeight = '';
+      if (getComputedStyle(root).position === 'fixed') root.style.top = headH() + 'px';
+      if (sp) { sp.style.width = '100%'; if (spMarginRem) sp.style.marginTop = spMarginRem + 'rem'; }
+      if (started && !busy) layout(cur, false);
+    }
+    addEventListener('resize', function () { if (!rzRaf) rzRaf = requestAnimationFrame(function () { rzRaf = 0; liveResize(); }); });
     /* ---------- recalage de l'index au changement de taille ---------- */
     var rz, lastW = innerWidth; addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () {
       if (busy) busy.progress(1);
@@ -540,7 +559,7 @@
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }, 150); });
 
-    window.InstitutParcours = { version: '1.8.5', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.8.6', chapters: N, go: function (n) { go(n - 1); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
