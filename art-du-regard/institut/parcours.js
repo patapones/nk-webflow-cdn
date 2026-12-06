@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.11.0 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.11.1 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,9 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.11.1 (Kevin, 06/12, Honor Pad 8 : « barre du navigateur repliée : trou sous la section ») : tablette en hauteur dvh
+ *   (le verrou au doigt empêche la barre de bouger pendant l'épinglage) ; à l'arrivée sur la section (écran < 992 px),
+ *   mise en page recalée une fois sur la hauteur réelle (positions, zone de texte, index).
  * v1.11.0 (Kevin, 06/12) : tablette et Mobile L (< 992 px) comme le téléphone : section plein écran (svh) épinglée en haut,
  *   marges de 4rem sous l'en-tête et la barre du menu ; l'en-tête devient le haut de la section (logo → nom) ; texte qui
  *   suit le doigt s'il dépasse ; barre du navigateur ignorée ; sortie vers le haut franche. Desktop inchangé.
@@ -623,7 +626,7 @@
         // (ou le 05 en remontant), sans jamais faire reculer la page
         onEnter: function (self) { firstReveal(); if (snapOk(self)) capMomentum(1); else if (touchSnapOk(self) && self.isActive) { setTouchLock(true); landAt(st.start + 2); if (cur !== 0 && !stepLock) go(0, -1); } },
         onEnterBack: function (self) { firstReveal(); if (snapOk(self)) capMomentum(-1); else if (touchSnapOk(self) && self.isActive) { setTouchLock(true); landAt(st.end - 4); if (cur !== N - 1 && !stepLock) go(N - 1, 1); } },
-        onToggle: function (self) { immersive(self.isActive); headerName(self.isActive); setTouchLock(self.isActive); requestAnimationFrame(liveResize); }, // 1.9.0 : hauteur en dvh rendue après chaque (dé)épinglage
+        onToggle: function (self) { immersive(self.isActive); headerName(self.isActive); setTouchLock(self.isActive); requestAnimationFrame(function () { liveResize(); if (self.isActive && !DESK.matches) { fit(); if (started) layout(cur, false); } }); }, // 1.11.1 : recalage sur la hauteur réelle à l'arrivée // 1.9.0 : hauteur en dvh rendue après chaque (dé)épinglage
         onRefresh: function () { var sp = spacer(); spMarginRem = sp ? (parseFloat(sp.style.marginTop) || 0) / rem() : 0; },
         onUpdate: function (self) {
           if (!started) return;
@@ -877,7 +880,7 @@
     }
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { clearTimeout(rz); rz = setTimeout(function () { resync(true); }, 150); });
 
-    window.InstitutParcours = { version: '1.11.0', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.11.1', chapters: N, go: function (n) { go(n - 1); } };
   }
   // 1.8.8 (Kevin, 06/12 : « au rechargement, texte bizarre, lignes cassées ») : le découpage en lignes attend les polices
   // du titre et du texte ; découpées avec la police de secours, les lignes se recoupaient une fois Inter / Playfair arrivées
