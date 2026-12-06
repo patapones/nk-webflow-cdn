@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.9.3 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.10.0 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,12 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.10.0 (Kevin, 06/12) : téléphone (≤ 479 px) : en-tête et barre du menu restent affichés (fin de l'immersion) ; la section
+ *   commence sous l'en-tête, qui en devient le haut : en entrant, il prend la couleur de la bande et le logo roule vers le
+ *   nom « Valérie Ducousso-Gruss » (Playfair), les deux points apparaissent dessus / dessous ; retour au logo en sortant.
+ *   Texte du chapitre en un seul paragraphe (paragraphes joints) ; s'il dépasse, il est fondu en bas et un glissement le
+ *   fait remonter pour dévoiler la suite (le chapitre suivant vient au geste d'après ; idem en remontant). Photo gardée
+ *   partout, sans remontée ; version sans photo (is-compact) seulement si la section fait moins de 470 px de haut.
  * v1.9.3 (Kevin, 06/12, S24 : « obligé de swiper plusieurs fois pour passer un chapitre, et parfois ça en saute ») :
  *   téléphone comme tablette, un glissement vers le haut / le bas = un chapitre (le pas 1.8.7 était coupé sous 480 px) ;
  *   sur écran tactile, défilement natif verrouillé (overflow: hidden sur html) tant que la section est épinglée : l'élan
@@ -107,6 +113,13 @@
         pt.paras.forEach(function (para) { var sp = new window.SplitText(para, { type: 'lines', mask: 'lines', linesClass: 'parcours__line' }); padMasks(sp); pt.splits.push(sp); pt.tlines = pt.tlines.concat(sp.lines); });
       } catch (e) {}
     }
+    function applyJoin(pt) {
+      if (!pt.joined) return;
+      var on = MOBILE.matches && !hzOn();
+      pt.joined.style.display = on ? '' : 'none';
+      pt.orig.forEach(function (p) { p.style.display = on ? 'none' : ''; });
+      pt.paras = on ? [pt.joined] : pt.orig;
+    }
     var parts = chapters.map(function (c) {
       var head = q(c, '.parcours__title') || q(c, '.parcours__quote');
       // retour à la ligne saisi dans Webflow (« \n ») → vrai saut de ligne, sinon SplitText le perd
@@ -115,8 +128,16 @@
         t.forEach(function (s, k) { if (k) head.appendChild(document.createElement('br')); head.appendChild(document.createTextNode(s)); });
       }
       var pt = { el: c, head: head, text: q(c, '.parcours__text'), paras: [].slice.call(c.querySelectorAll('.parcours__para')),
-        media: q(c, '.parcours__media'), img: q(c, '.parcours__media img'), marker: q(c, '.parcours__marker') };
-      splitPart(pt); return pt;
+        media: q(c, '.parcours__media'), img: q(c, '.parcours__media img'), marker: q(c, '.parcours__marker'), off: 0, tmax: 0 };
+      // 1.10.0 (Kevin) : en téléphone, le texte du chapitre devient un seul paragraphe (copie jointe ; originaux masqués)
+      pt.orig = pt.paras; pt.joined = null;
+      if (pt.orig.length > 1) {
+        var jp = document.createElement('p'); jp.className = pt.orig[0].className + ' is-joined';
+        jp.textContent = pt.orig.map(function (p) { return p.textContent.replace(/\s+/g, ' ').trim(); }).join(' ');
+        pt.orig[pt.orig.length - 1].parentNode.insertBefore(jp, pt.orig[pt.orig.length - 1].nextSibling);
+        pt.joined = jp;
+      }
+      applyJoin(pt); splitPart(pt); return pt;
     });
 
     /* ---------- repère « Chapitre 0X —— nom » : « Chapitre » et filet fixes, numéro et nom en roulement (Kevin, 05/12) ---------- */
@@ -161,13 +182,14 @@
       return svhProbe.getBoundingClientRect().height || innerHeight;
     }
     function setCompact() {
-      var on = MOBILE.matches && !hzOn() && svh() < 600;
+      var on = MOBILE.matches && !hzOn() && root.offsetHeight < 470; // 1.10.0 : hauteur de la section (en svh, stable), en-tête et menu déduits
       if (on === compact) return false;
       compact = on; root.classList.toggle('is-compact', on); CMP.forEach(function (el) { el.classList.toggle('is-compact', on); }); // racine : fond blanc (Kevin)
       return true;
     }
     function fit() {
       var cmpChanged = setCompact();
+      parts.forEach(textClear); // 1.10.0 : zone de texte rendue à sa hauteur avant toute mesure
       // la bascule change la largeur du texte : lignes redécoupées à la nouvelle largeur (sinon lignes cassées)
       if (cmpChanged) parts.forEach(function (pt, i) { if (pt.splits && pt.splits.length) { splitPart(pt); if (i !== cur) gsap.set(pt.lines.concat(pt.tlines), { yPercent: 0 }); } });
       root.style.setProperty('--parcours-lift', '0px');
@@ -206,12 +228,46 @@
       }
       // écrans bas : la bande et la photo raccourcissent juste ce qu'il faut pour que le chapitre le plus long
       // ne touche pas Précédent / Suivant (choix de Kevin : « photo un peu plus courte ») ; texte à sa taille
-      if (compact) { pass(); if (cmpChanged && started) layout(cur, false); return; } // sans photo : rien à raccourcir
-      var rt = root.getBoundingClientRect(), navOn = btnPrev && btnPrev.offsetParent !== null; // boutons masqués en mobile (Kevin)
-      var lim = (navOn ? btnPrev.getBoundingClientRect().top - rt.top : rt.height) - 1.25 * rem();
-      var lift = Math.max(0, Math.ceil(pass() - lim));
-      if (lift) { root.style.setProperty('--parcours-lift', lift + 'px'); pass(); }
+      // 1.10.0 : photo à hauteur fixe (plus de remontée) ; le texte trop long défile au geste (textFit)
+      pass(); parts.forEach(textFit);
       if (cmpChanged && started) layout(cur, false);
+    }
+    /* ---------- 1.10.0 (Kevin, 06/12) : texte qui dépasse → zone limitée, fondu en bas, défilement au geste ---------- */
+    function textClear(pt) {
+      if (!pt.text) return;
+      pt.text.style.height = ''; pt.text.style.overflow = ''; pt.text.style.webkitMaskImage = pt.text.style.maskImage = '';
+      if (pt.paras.length) gsap.set(pt.paras, { y: 0 }); pt.off = 0; pt.tmax = 0;
+    }
+    function textMask(pt) {
+      var fade = 3 * rem(), top = pt.off > 1, bot = pt.off < pt.tmax - 1;
+      var m = 'linear-gradient(to bottom, ' + (top ? 'transparent 0, #000 ' + (fade * 0.6) + 'px' : '#000 0') + ', ' + (bot ? '#000 calc(100% - ' + fade + 'px), transparent 100%' : '#000 100%') + ')';
+      pt.text.style.webkitMaskImage = pt.text.style.maskImage = m;
+    }
+    function textFit(pt) {
+      if (!pt.text || !MOBILE.matches || hzOn()) return;
+      var rt = root.getBoundingClientRect(), tr = pt.text.getBoundingClientRect(), top = tr.top - rt.top;
+      var lim = rt.height - 1.25 * rem();
+      if (compact && pt.marker) lim = pt.marker.getBoundingClientRect().top - rt.top - 1.25 * rem();
+      var zone = Math.floor(lim - top);
+      if (tr.height <= zone || zone < 60) return;
+      pt.text.style.height = zone + 'px'; pt.text.style.overflow = 'hidden';
+      pt.tmax = Math.ceil(tr.height - zone); pt.zone = zone; pt.off = 0; textMask(pt);
+    }
+    function textTo(pt, off, now) {
+      pt.off = Math.max(0, Math.min(pt.tmax, off));
+      gsap.to(pt.paras, { y: -pt.off, duration: now || reduce ? 0 : 0.7, ease: 'power3.out', overwrite: 'auto' });
+      textMask(pt);
+    }
+    // un geste fait d'abord défiler le texte du chapitre s'il en reste ; renvoie true si le geste est consommé
+    function textStep(dir) {
+      var pt = parts[cur]; if (!pt || !pt.tmax || !MOBILE.matches || hzOn()) return false;
+      if (dir > 0 && pt.off >= pt.tmax - 1) return false;
+      if (dir < 0 && pt.off <= 1) return false;
+      var lh = parseFloat(getComputedStyle(pt.paras[0] || pt.text).lineHeight) || 20;
+      textTo(pt, pt.off + dir * Math.max(lh * 2, pt.zone - lh * 2));
+      stepLock = true; stepT0 = performance.now();
+      setTimeout(function () { stepLock = false; if (pending) { var pd = pending; pending = 0; if (inSection()) stepDir(pd); } }, 550);
+      return true;
     }
     fit();
 
@@ -405,6 +461,7 @@
       n = (n + N) % N; if (n === cur) return;
       if (busy) busy.progress(1);
       var a = parts[cur], b = parts[n]; dir = dir || (n > cur ? 1 : -1);
+      if (b.tmax) textTo(b, 0, true); // 1.10.0 : le chapitre qui arrive montre le début de son texte
       cur = n;
       b.el.removeAttribute('inert'); b.el.setAttribute('aria-hidden', 'false');
       a.el.setAttribute('inert', ''); a.el.setAttribute('aria-hidden', 'true');
@@ -518,7 +575,7 @@
       if (dir > 0) { var lim = st.start + seg() * 0.45; if (t > lim) L.scrollTo(Math.max(lim, cur0)); }
       else { var lim2 = st.end - seg() * 0.45; if (t < lim2) L.scrollTo(Math.min(lim2, cur0)); }
     }
-    function headH() { return MOBILE.matches ? 0 : (TABLET.matches ? 4 : 5.5) * rem(); }
+    function headH() { return MOBILE.matches && hzOn() ? 0 : (TABLET.matches ? 4 : 5.5) * rem(); } // 1.10.0 : téléphone, sous l'en-tête (4rem)
     function seg() { return Math.max(innerHeight * 0.85, 400); }
     if (ST) {
       if (gsap.registerPlugin) gsap.registerPlugin(ST);
@@ -531,7 +588,7 @@
         // (ou le 05 en remontant), sans jamais faire reculer la page
         onEnter: function (self) { firstReveal(); if (snapOk(self)) capMomentum(1); else if (touchSnapOk(self) && !stepLock) stepTo(0); },
         onEnterBack: function (self) { firstReveal(); if (snapOk(self)) capMomentum(-1); else if (touchSnapOk(self) && !stepLock) stepTo(N - 1, true); },
-        onToggle: function (self) { immersive(self.isActive); setTouchLock(self.isActive); requestAnimationFrame(liveResize); }, // 1.9.0 : hauteur en dvh rendue après chaque (dé)épinglage
+        onToggle: function (self) { immersive(self.isActive); headerName(self.isActive); setTouchLock(self.isActive); requestAnimationFrame(liveResize); }, // 1.9.0 : hauteur en dvh rendue après chaque (dé)épinglage
         onRefresh: function () { var sp = spacer(); spMarginRem = sp ? (parseFloat(sp.style.marginTop) || 0) / rem() : 0; },
         onUpdate: function (self) {
           if (!started) return;
@@ -561,14 +618,51 @@
     var bars = [].slice.call(document.querySelectorAll('header.header, .mbar'));
     function immersive(on) {
       if (!bars || !bars.length) return;
-      if (!MOBILE.matches) on = false;
+      if (!MOBILE.matches || !hzOn()) on = false; // 1.10.0 : barres effacées seulement pour la bande horizontale (option)
       // barre du haut poussée vers le haut, barre du bas poussée vers le bas (Kevin, 05/12)
       bars.forEach(function (b) {
         var up = b.matches('header.header');
         gsap.to(b, { yPercent: on ? (up ? -101 : 101) : 0, duration: reduce ? 0 : 0.55, ease: on ? 'power3.in' : 'power3.out', overwrite: 'auto' });
       });
     }
-    MOBILE.addEventListener && MOBILE.addEventListener('change', function () { immersive(st && st.isActive); if (started) { setMode(); if (st) { ST.refresh(); if (hzOn()) applyHz(st.progress, true); } } });
+    /* ---------- 1.10.0 (Kevin, 06/12) : téléphone, l'en-tête devient le haut de la section : couleur de la bande, et le logo
+       roule vers le nom de Valérie (Playfair, comme le logo), deux points qui apparaissent dessus / dessous ---------- */
+    var hdr = document.querySelector('header.header'), hLogo = hdr && hdr.querySelector('.header__logo'), hName = null, hOn = false, hTl = null;
+    var srcName = root.querySelector('.parcours__name');
+    if (hdr && hLogo && srcName) {
+      var nf = root.querySelector('.parcours__name-first'), nl = root.querySelector('.parcours__name-last');
+      var label = ((nf ? nf.textContent : '') + ' ' + (nl ? nl.textContent : '')).replace(/\s+/g, ' ').trim() || srcName.textContent.replace(/\s+/g, ' ').trim();
+      hName = document.createElement('div'); hName.className = 'header__name'; hName.setAttribute('aria-hidden', 'true');
+      var d1 = document.createElement('span'), d2 = document.createElement('span'), nt = document.createElement('span'), ntIn = document.createElement('span');
+      d1.className = d2.className = 'header__name-dot'; nt.className = 'header__name-mask'; ntIn.className = 'header__name-text'; ntIn.textContent = label;
+      nt.appendChild(ntIn); hName.appendChild(d1); hName.appendChild(nt); hName.appendChild(d2); hdr.appendChild(hName);
+      gsap.set(ntIn, { yPercent: 110 }); gsap.set([d1, d2], { scale: 0, autoAlpha: 0 });
+    }
+    var hBg0 = null;
+    function headerName(on) {
+      if (!hName) return;
+      on = !!on && MOBILE.matches && !hzOn() && !!hName;
+      if (on === hOn) return; hOn = on;
+      if (hTl) hTl.kill();
+      var txt = hName.querySelector('.header__name-text'), dots = hName.querySelectorAll('.header__name-dot');
+      if (hBg0 === null) hBg0 = getComputedStyle(hdr).backgroundColor;
+      var bgEl = root.querySelector('.parcours__bg'), band = compact ? getComputedStyle(bgEl).backgroundColor : (bgEl ? getComputedStyle(bgEl).backgroundColor : hBg0);
+      var d = reduce ? 0 : 1;
+      hTl = gsap.timeline();
+      if (on) {
+        hTl.to(hdr, { backgroundColor: band, duration: 0.5 * d, ease: 'power2.out' }, 0)
+          .to(hLogo, { yPercent: -110, autoAlpha: 0, duration: 0.45 * d, ease: 'power2.in' }, 0)
+          .fromTo(txt, { yPercent: 110 }, { yPercent: 0, duration: 0.65 * d, ease: 'power3.out' }, 0.25 * d)
+          .to(dots, { scale: 1, autoAlpha: 1, duration: 0.4 * d, ease: 'back.out(2)', stagger: 0.06 }, 0.6 * d);
+      } else {
+        hTl.to(dots, { scale: 0, autoAlpha: 0, duration: 0.25 * d, ease: 'power2.in' }, 0)
+          .to(txt, { yPercent: -110, duration: 0.45 * d, ease: 'power2.in' }, 0.1 * d)
+          .fromTo(hLogo, { yPercent: 110, autoAlpha: 0 }, { yPercent: 0, autoAlpha: 1, duration: 0.65 * d, ease: 'power3.out' }, 0.35 * d)
+          .to(hdr, { backgroundColor: hBg0, duration: 0.5 * d, ease: 'power2.out', onComplete: function () { gsap.set(hdr, { clearProps: 'backgroundColor' }); } }, 0.2 * d)
+          .set(txt, { yPercent: 110 });
+      }
+    }
+    MOBILE.addEventListener && MOBILE.addEventListener('change', function () { headerName(st && st.isActive); immersive(st && st.isActive); if (started) { setMode(); if (st) { ST.refresh(); if (hzOn()) applyHz(st.progress, true); } } });
     function goScroll(n, fromEnd, done) { // Précédent / Suivant, glisser : défile jusqu'au chapitre (le défilement déclenche le passage)
       if (!st) { go((n + N) % N); if (done) done(); return; }
       n = Math.max(-1, Math.min(N, n));
@@ -600,6 +694,7 @@
       })();
     }
     function stepDir(dir) {
+      if (textStep(dir)) return; // 1.10.0 : téléphone, le texte qui dépasse défile avant de changer de chapitre
       if (dir > 0 && cur >= N - 1) { stepTo(N); return; }  // après le 05 : section suivante, d'un seul geste
       if (dir < 0 && cur <= 0) { stepTo(-1); return; }      // avant le 01 : haut de la page, d'un seul geste
       stepTo(cur + dir);
@@ -713,7 +808,7 @@
     function resync(force) {
       if (busy) busy.progress(1);
       var tw = parts[0] && parts[0].text ? parts[0].text.getBoundingClientRect().width : 0;
-      if (force || innerWidth !== lastW || Math.abs(tw - textW) > 0.5) { lastW = innerWidth; textW = tw; parts.forEach(function (pt, i) { splitPart(pt); if (i !== cur) gsap.set(pt.lines.concat(pt.tlines), { yPercent: 0 }); }); }
+      if (force || innerWidth !== lastW || Math.abs(tw - textW) > 0.5) { lastW = innerWidth; textW = tw; parts.forEach(function (pt, i) { applyJoin(pt); splitPart(pt); if (i !== cur) gsap.set(pt.lines.concat(pt.tlines), { yPercent: 0 }); }); }
       fit(); if (st) ST.refresh(); if (started) layout(cur, false);
     }
     addEventListener('resize', function () { if (MOBILE.matches && !FINE.matches && innerWidth === lastW) return; clearTimeout(rz); rz = setTimeout(resync, 150); });
@@ -728,7 +823,7 @@
     }
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { clearTimeout(rz); rz = setTimeout(function () { resync(true); }, 150); });
 
-    window.InstitutParcours = { version: '1.9.3', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.10.0', chapters: N, go: function (n) { go(n - 1); } };
   }
   // 1.8.8 (Kevin, 06/12 : « au rechargement, texte bizarre, lignes cassées ») : le découpage en lignes attend les polices
   // du titre et du texte ; découpées avec la police de secours, les lignes se recoupaient une fois Inter / Playfair arrivées
