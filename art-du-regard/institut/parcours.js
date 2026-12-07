@@ -1,5 +1,5 @@
 /*!
- * InstitutParcours v1.12.1 (06/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
+ * InstitutParcours v1.12.2 (07/12/2026) · section « Mon parcours » de /l-institut (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/l-institut-page-montage.md
  *
  * Un seul écran (100svh) ; le cadre ne bouge jamais (fond, nom, Précédent / Suivant, Faire défiler, index) ;
@@ -12,6 +12,8 @@
  * Démarrage au premier passage à l'écran (dévoilement du chapitre 1). Glisser au doigt = chapitre suivant / précédent.
  * Mouvement réduit : pas de passage automatique, changements sans animation.
  *
+ * v1.12.2 (Kevin, 07/12, Honor Pad 8 en portrait) : démarrage après la fin de la transition de page (sa mise en place
+ *   faisait varier d'1 px la hauteur de l'écran sur Android : transition abandonnée par Chrome).
  * v1.12.1 (Kevin, 06/12, Honor en paysage : « en remontant violemment, la barre du navigateur réapparaît et le bas de la
  *   section est coupé ») : tant que la section est épinglée, un changement de hauteur de l'écran (barre qui finit de
  *   revenir) la réajuste en douceur ; contrôles à 0,35 s et 0,8 s après l'arrivée (+ visualViewport). Téléphone inchangé.
@@ -916,7 +918,7 @@
     }
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { clearTimeout(rz); rz = setTimeout(function () { resync(true); }, 150); });
 
-    window.InstitutParcours = { version: '1.12.1', chapters: N, go: function (n) { go(n - 1); } };
+    window.InstitutParcours = { version: '1.12.2', chapters: N, go: function (n) { go(n - 1); } };
   }
   // 1.8.8 (Kevin, 06/12 : « au rechargement, texte bizarre, lignes cassées ») : le découpage en lignes attend les polices
   // du titre et du texte ; découpées avec la police de secours, les lignes se recoupaient une fois Inter / Playfair arrivées
@@ -929,5 +931,13 @@
     Promise.all(loads).then(function () { return document.fonts.ready; }).then(go, go);
     setTimeout(go, 3000); // filet de sécurité
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  // 1.12.2 (Kevin, 07/12, Honor Pad 8 en portrait : transition vers L'institut interrompue) : la mise en place de la section
+  // (épinglage, hauteur de la page 7239 → 11586 px) faisait varier d'1 px la hauteur de l'écran sur Android pendant la
+  // transition de page, et Chrome l'abandonnait (ouverture sautée). La section démarre après la fin de la transition
+  // (PageTransition.finished ; tout de suite en arrivée directe). Mesuré sur la tablette : transition complète.
+  function whenReady() {
+    var PT = window.PageTransition, done = PT && PT.finished && PT.finished.then ? PT.finished : Promise.resolve();
+    done.then(start, start);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', whenReady); else whenReady();
 })();
