@@ -1,11 +1,14 @@
 /*!
- * Blog v1.12.0 · cartes « Comprendre avant de choisir » (L'Art du Regard, accueil) · module NK Studio créa
+ * Blog v1.13.0 · cartes « Comprendre avant de choisir » (L'Art du Regard, accueil) · module NK Studio créa
  * Montage : 13-webflow/blog-montage.md · fiche : 13-webflow/demo-blog/FICHE-WEBFLOW-BLOG.md · animation validée par Kevin le 07/11/2026
  *
  * Ciblage par attributs data-blog-* uniquement (aucune classe). Au survol d'une carte (souris) ou au focus clavier :
  *  - le volet monte sur la photo, l'extrait apparaît en fondu ligne par ligne, la photo zoome légèrement ;
  *  - les lettres du numéro et de la catégorie roulent une à une et réécrivent le même mot ;
  *  - le numéro passe à l'encre, le titre se souligne (CSS, piloté par [data-blog-open]).
+ * v1.13.0 (10/12, Kevin) : apparition au défilement (SectionReveal, [data-reveal-card]) : les lettres du numéro et de la
+ * catégorie entrent en roulant, comme au survol, au signal « sr:card » envoyé quand la photo se dévoile ; sans ce
+ * signal (SectionReveal absent ou coupé), elles restent affichées normalement.
  * Toute la mise en page (grille, carte du milieu remontée, volet fermé dans le Designer) reste dans le Style panel.
  * Le numéro (01, 02, 03) est écrit par le module d'après la place de la carte dans la liste CMS (texte laissé vide).
  *
@@ -47,168 +50,4 @@
  * (pour le roulement des lettres) et masque ce ::before, sans doublon.
  * Dépendances : GSAP (SplitText n'est plus nécessaire pour ce module).
  */
-(function () {
-  'use strict';
-
-  var EASE = 'power3.inOut', SOFT = 'power2.out';
-
-  var CSS = [
-    ':where([data-blog-card]){position:relative;display:block;overflow:hidden}',
-    '[data-blog-img]{transform-origin:50% 50%}',
-    /* numéro du Designer (compteur CSS) remplacé par le texte écrit par le module */
-    '[data-blog-ready] [data-blog-roll="num"]::before{content:none!important}',
-    /* volet fermé par défaut ; il n'existe que sur un écran avec souris */
-    '[data-blog-panel]{position:absolute;inset:0;transform:translate3d(0,100%,0)}',
-    '@media (hover:none),(pointer:coarse){[data-blog-panel]{display:none}}',
-    /* lettres en double pour le roulement */
-    '.nk-bw{display:inline-block;position:relative;overflow:hidden;vertical-align:top}',
-    '.nk-bw>span{display:inline-block}',
-    '.nk-bw>.nk-b{position:absolute;inset:0}',
-    '.nk-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}',
-    /* états au survol (couleurs réglables par variables) */
-    '[data-blog-roll="num"]{transition:color .6s}',
-    '[data-blog-open] [data-blog-roll="num"]{color:var(--blog-num-on,#1c1c1c)}',
-    '[data-blog-link]{background:linear-gradient(currentColor,currentColor) 0 100%/0 1px no-repeat;transition:background-size .7s cubic-bezier(.45,.05,.35,1)}',
-    '[data-blog-open] [data-blog-link]{background-size:100% 1px}'
-  ].join('\n');
-
-  function injectCSS() {
-    if (document.getElementById('nk-blog-css')) return;
-    var s = document.createElement('style'); s.id = 'nk-blog-css'; s.textContent = CSS; document.head.appendChild(s);
-  }
-
-  function pad(n) { return (n < 10 ? '0' : '') + n; }
-
-  function blog(scope, cond) {
-    cond = cond || {};
-    scope = scope || document;
-    // une carte déjà prise en charge (module lancé deux fois) est ignorée
-    var items = [].slice.call(scope.querySelectorAll('[data-blog-item]:not([data-blog-ready])'));
-    if (!items.length) return null;
-    injectCSS();
-
-    var saved = [], offs = [];
-    // le survol est préparé partout (sauf mouvement réduit) et ne se déclenche qu'à la souris (pointerType) :
-    // ne pas décider sur (hover:hover) au lancement, la largeur et le type d'écran ne basculent pas au même instant
-    var canHover = !cond.reduce;
-
-    items.forEach(function (it, idx) {
-      it.setAttribute('data-blog-ready', '');
-      var card = it.querySelector('[data-blog-card]'),
-          panel = it.querySelector('[data-blog-panel]'),
-          img = it.querySelector('[data-blog-img]'),
-          ex = it.querySelector('[data-blog-excerpt]'),
-          go = it.querySelector('[data-blog-go]'),
-          link = it.querySelector('[data-blog-link]') || card;
-
-      // numéro d'après la place dans la liste (01, 02, 03), sauf si un texte est déjà tapé
-      var num = it.querySelector('[data-blog-roll="num"]');
-      if (num && !num.textContent.trim()) { saved.push([num, '']); num.textContent = pad(idx + 1); }
-
-      // lettres doublées : A visible, B cachée juste avant (côté « bas » des lettres)
-      var rolls = [].slice.call(it.querySelectorAll('[data-blog-roll]'));
-      rolls.forEach(function (el) {
-        saved.push([el, el.innerHTML]);
-        var t = el.textContent.trim(); el.textContent = '';
-        var sr = document.createElement('span'); sr.className = 'nk-vh'; sr.textContent = t; el.appendChild(sr);   // lu par les lecteurs d'écran
-        t.split('').forEach(function (c) {
-          var w = document.createElement('span'); w.className = 'nk-bw'; w.setAttribute('aria-hidden', 'true');
-          var a = document.createElement('span'); a.className = 'nk-a'; a.textContent = c;
-          var b = document.createElement('span'); b.className = 'nk-b'; b.textContent = c;
-          w.appendChild(a); w.appendChild(b); el.appendChild(w);
-        });
-      });
-
-      if (!canHover || !panel) return;
-
-      var A = it.querySelectorAll('[data-blog-roll] .nk-a'), B = it.querySelectorAll('[data-blog-roll] .nk-b');
-      var vert = rolls[0] && getComputedStyle(rolls[0]).writingMode.indexOf('vertical') === 0;
-      var P = vert ? 'xPercent' : 'yPercent', DIR = vert ? 100 : -100;   // vertical : le haut des lettres regarde à droite
-      gsap.set(B, (function () { var o = {}; o[P] = -DIR; return o; })());
-      var roll = gsap.timeline({ paused: true, onComplete: function () {
-        var a = {}, b = {}; a[P] = 0; b[P] = -DIR; gsap.set(A, a); gsap.set(B, b);
-      } });
-      for (var k = 0; k < A.length; k++) {
-        var v = { duration: .65, ease: EASE }; v[P] = (DIR > 0 ? '+=' : '-=') + Math.abs(DIR);
-        roll.to([A[k], B[k]], v, k * .04);
-      }
-
-      // timeline unique, copie de la démo Codrops « ThumbHoverSVGFilter » (sans le filtre de l'image) :
-      // jouée à l'entrée, rejouée à l'envers à la sortie ; un retour pendant la sortie la fait simplement repartir en avant
-      var open = false, tLeave = null;
-      gsap.set(panel, { y: 0, yPercent: 100, clipPath: 'none' });
-      var texts = [ex, go].filter(Boolean);
-      gsap.set(texts, { y: 100, opacity: 0 });
-      // flou progressif de la photo, du début de la montée jusqu'un peu après (hors timeline : il ne retarde pas la sortie)
-      var blur = null, outs = [];
-      if (img) gsap.set(img, { filter: 'blur(0px)' });
-      function blurIn() { if (!open || !img) return; if (blur) blur.kill(); blur = gsap.to(img, { filter: 'blur(2.5px)', duration: 1.4, ease: 'sine.inOut' }); }
-      function blurOut() { if (!img) return; if (blur) blur.kill(); blur = gsap.to(img, { filter: 'blur(0px)', duration: .3, ease: 'power1.out' }); }
-      var tl = gsap.timeline({ paused: true, defaults: { duration: .7, ease: 'power2' } })
-        .to(panel, { yPercent: 0 }, 0);
-      if (ex) tl.to(ex, { y: 0, opacity: 1 }, 0);
-      if (go) tl.to(go, { y: 0, opacity: 1 }, .3);   // le lien part en décalage net avec l'extrait
-      if (img) tl.to(img, { scale: 1.06 }, 0);
-      var all = [panel, img].concat(texts).filter(Boolean);
-
-      function enter() {
-        if (tLeave) { clearTimeout(tLeave); tLeave = null; }
-        if (open) return; open = true; it.setAttribute('data-blog-open', '');
-        if (!roll.isActive()) roll.restart();
-        blurIn();   // le flou part avec le volet et le dépasse un peu
-        outs.forEach(function (t) { t.kill(); }); outs = [];
-        tl.invalidate().restart();   // repart de la position atteinte (départs recalculés), sans saut
-      }
-      function leave() {
-        if (!open) return; open = false; it.removeAttribute('data-blog-open');
-        blurOut();
-        // sortie directe et rapide : tout redescend ensemble, tout de suite
-        tl.pause();
-        outs = [gsap.to(panel, { yPercent: 100, duration: .5, ease: 'power2.in' })];
-        if (texts.length) outs.push(gsap.to(texts, { y: 100, opacity: 0, duration: .35, ease: 'power2.in' }));
-        if (img) outs.push(gsap.to(img, { scale: 1, duration: .5, ease: 'power2.inOut' }));
-      }
-      // sortie différée de 0,08 s : passer de la photo au titre (ou l'inverse) ne referme pas le volet
-      function leaveSoon() { if (tLeave) clearTimeout(tLeave); tLeave = setTimeout(function () { tLeave = null; leave(); }, 80); }
-      function pe(e) { if (e.pointerType === 'mouse') enter(); }
-      function pl(e) { if (e.pointerType === 'mouse') leaveSoon(); }
-      function fi() { if (link.matches(':focus-visible')) enter(); }
-      // zones de survol : la photo et le titre de l'article (Kevin, 01/12), pas la colonne numéro / catégorie
-      var zones = [card, link].filter(function (z, i, arr) { return z && arr.indexOf(z) === i; });
-      zones.forEach(function (z) { z.addEventListener('pointerenter', pe); z.addEventListener('pointerleave', pl); });
-      link.addEventListener('focus', fi);
-      link.addEventListener('blur', leave);
-
-      offs.push(function () {
-        zones.forEach(function (z) { z.removeEventListener('pointerenter', pe); z.removeEventListener('pointerleave', pl); });
-        if (tLeave) clearTimeout(tLeave); tl.kill(); if (blur) blur.kill(); outs.forEach(function (t) { t.kill(); });
-        link.removeEventListener('focus', fi); link.removeEventListener('blur', leave);
-        roll.kill(); gsap.killTweensOf(all); gsap.killTweensOf(A); gsap.killTweensOf(B);
-        gsap.set(all, { clearProps: 'all' });
-        it.removeAttribute('data-blog-open');
-      });
-    });
-
-    return function cleanup() {
-      offs.forEach(function (f) { f(); });
-      for (var k = saved.length - 1; k >= 0; k--) saved[k][0].innerHTML = saved[k][1];
-      items.forEach(function (it) { it.removeAttribute('data-blog-ready'); });
-    };
-  }
-
-  window.NKBlog = blog;
-
-  /* ---------- démarrage autonome ; relance si le réglage « mouvement réduit » change ---------- */
-  function boot() {
-    if (!document.querySelector('[data-blog-item]') || !window.gsap) return;
-    if (window.SplitText && gsap.registerPlugin) gsap.registerPlugin(SplitText);
-    var go = function () {
-      gsap.matchMedia().add({ reduce: '(prefers-reduced-motion: reduce)', all: '(min-width: 0px)' }, function (ctx) {
-        var c = blog(document, { reduce: ctx.conditions.reduce });
-        return function () { if (typeof c === 'function') c(); };
-      });
-    };
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); else go();
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
-})();
+!function(){"use strict";var e="power3.inOut",t=[":where([data-blog-card]){position:relative;display:block;overflow:hidden}","[data-blog-img]{transform-origin:50% 50%}",'[data-blog-ready] [data-blog-roll="num"]::before{content:none!important}',"[data-blog-panel]{position:absolute;inset:0;transform:translate3d(0,100%,0)}","@media (hover:none),(pointer:coarse){[data-blog-panel]{display:none}}",".nk-bw{display:inline-block;position:relative;overflow:hidden;vertical-align:top}",".nk-bw>span{display:inline-block}",".nk-bw>.nk-b{position:absolute;inset:0}",".nk-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}",'[data-blog-roll="num"]{transition:color .6s}','[data-blog-open] [data-blog-roll="num"]{color:var(--blog-num-on,#1c1c1c)}',"[data-blog-link]{background:linear-gradient(currentColor,currentColor) 0 100%/0 1px no-repeat;transition:background-size .7s cubic-bezier(.45,.05,.35,1)}","[data-blog-open] [data-blog-link]{background-size:100% 1px}"].join("\n");function n(n,o){o=o||{},n=n||document;var a=[].slice.call(n.querySelectorAll("[data-blog-item]:not([data-blog-ready])"));if(!a.length)return null;!function(){if(!document.getElementById("nk-blog-css")){var e=document.createElement("style");e.id="nk-blog-css",e.textContent=t,document.head.appendChild(e)}}();var r=[],i=[],l=!o.reduce;return a.forEach(function(t,n){t.setAttribute("data-blog-ready","");var o,a=t.querySelector("[data-blog-card]"),s=t.querySelector("[data-blog-panel]"),c=t.querySelector("[data-blog-img]"),d=t.querySelector("[data-blog-excerpt]"),u=t.querySelector("[data-blog-go]"),p=t.querySelector("[data-blog-link]")||a,g=t.querySelector('[data-blog-roll="num"]');g&&!g.textContent.trim()&&(r.push([g,""]),g.textContent=((o=n+1)<10?"0":"")+o);var f=[].slice.call(t.querySelectorAll("[data-blog-roll]"));if(f.forEach(function(e){r.push([e,e.innerHTML]);var t=e.textContent.trim();e.textContent="";var n=document.createElement("span");n.className="nk-vh",n.textContent=t,e.appendChild(n),t.split("").forEach(function(t){var n=document.createElement("span");n.className="nk-bw",n.setAttribute("aria-hidden","true");var o=document.createElement("span");o.className="nk-a",o.textContent=t;var a=document.createElement("span");a.className="nk-b",a.textContent=t,n.appendChild(o),n.appendChild(a),e.appendChild(n)})}),l&&s){var b,m=t.querySelectorAll("[data-blog-roll] .nk-a"),v=t.querySelectorAll("[data-blog-roll] .nk-b"),h=f[0]&&0===getComputedStyle(f[0]).writingMode.indexOf("vertical"),y=h?"xPercent":"yPercent",k=h?100:-100;gsap.set(v,((b={})[y]=-k,b));for(var w=gsap.timeline({paused:!0,onComplete:function(){var e={},t={};e[y]=0,t[y]=-k,gsap.set(m,e),gsap.set(v,t)}}),E=0;E<m.length;E++){var x={duration:.65,ease:e};x[y]=(k>0?"+=":"-=")+Math.abs(k),w.to([m[E],v[E]],x,.04*E)}var C=!1,S=null,L=window.SectionReveal;if(L&&!L.off&&document.documentElement.classList.contains("sr-on")&&t.hasAttribute("data-reveal-card")&&!t.classList.contains("sr-done")){C=!0,gsap.set(m,function(){var e={};return e[y]=-k,e}());var T=function(){if(C){C=!1;var t={duration:.65,ease:e,stagger:.04};t[y]=0,S=gsap.to(m,t)}};t.addEventListener("sr:card",T),i.push(function(){t.removeEventListener("sr:card",T),S&&S.kill()}),setTimeout(function(){C&&t.getBoundingClientRect().bottom<0&&T()},8e3)}var A=!1,q=null;gsap.set(s,{y:0,yPercent:100,clipPath:"none"});var O=[d,u].filter(Boolean);gsap.set(O,{y:100,opacity:0});var P=null,M=[];c&&gsap.set(c,{filter:"blur(0px)"});var B=gsap.timeline({paused:!0,defaults:{duration:.7,ease:"power2"}}).to(s,{yPercent:0},0);d&&B.to(d,{y:0,opacity:1},0),u&&B.to(u,{y:0,opacity:1},.3),c&&B.to(c,{scale:1.06},0);var N=[s,c].concat(O).filter(Boolean),z=[a,p].filter(function(e,t,n){return e&&n.indexOf(e)===t});z.forEach(function(e){e.addEventListener("pointerenter",j),e.addEventListener("pointerleave",D)}),p.addEventListener("focus",I),p.addEventListener("blur",R),i.push(function(){z.forEach(function(e){e.removeEventListener("pointerenter",j),e.removeEventListener("pointerleave",D)}),q&&clearTimeout(q),B.kill(),P&&P.kill(),M.forEach(function(e){e.kill()}),p.removeEventListener("focus",I),p.removeEventListener("blur",R),w.kill(),gsap.killTweensOf(N),gsap.killTweensOf(m),gsap.killTweensOf(v),gsap.set(N,{clearProps:"all"}),t.removeAttribute("data-blog-open")})}function H(){if(q&&(clearTimeout(q),q=null),!A){if(A=!0,t.setAttribute("data-blog-open",""),C||S&&S.isActive()){C=!1,S&&S.kill();var e={};e[y]=0,gsap.set(m,e)}w.isActive()||w.restart(),A&&c&&(P&&P.kill(),P=gsap.to(c,{filter:"blur(2.5px)",duration:1.4,ease:"sine.inOut"})),M.forEach(function(e){e.kill()}),M=[],B.invalidate().restart()}}function R(){A&&(A=!1,t.removeAttribute("data-blog-open"),c&&(P&&P.kill(),P=gsap.to(c,{filter:"blur(0px)",duration:.3,ease:"power1.out"})),B.pause(),M=[gsap.to(s,{yPercent:100,duration:.5,ease:"power2.in"})],O.length&&M.push(gsap.to(O,{y:100,opacity:0,duration:.35,ease:"power2.in"})),c&&M.push(gsap.to(c,{scale:1,duration:.5,ease:"power2.inOut"})))}function j(e){"mouse"===e.pointerType&&H()}function D(e){"mouse"===e.pointerType&&(q&&clearTimeout(q),q=setTimeout(function(){q=null,R()},80))}function I(){p.matches(":focus-visible")&&H()}}),function(){i.forEach(function(e){e()});for(var e=r.length-1;e>=0;e--)r[e][0].innerHTML=r[e][1];a.forEach(function(e){e.removeAttribute("data-blog-ready")})}}function o(){if(document.querySelector("[data-blog-item]")&&window.gsap){window.SplitText&&gsap.registerPlugin&&gsap.registerPlugin(SplitText);var e=function(){gsap.matchMedia().add({reduce:"(prefers-reduced-motion: reduce)",all:"(min-width: 0px)"},function(e){var t=n(document,{reduce:e.conditions.reduce});return function(){"function"==typeof t&&t()}})};document.fonts&&document.fonts.ready?document.fonts.ready.then(e):e()}}window.NKBlog=n,"loading"===document.readyState?document.addEventListener("DOMContentLoaded",o):o()}();
