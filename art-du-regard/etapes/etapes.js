@@ -1,5 +1,5 @@
 /*!
- * Étapes v1.9.2 · sommaire qui se déplie (L'Art du Regard, accueil et fiches prestations) · module NK Studio créa
+ * Étapes v1.9.3 · sommaire qui se déplie (L'Art du Regard, accueil et fiches prestations) · module NK Studio créa
  * Fiche : 13-webflow/demo-etapes/FICHE-WEBFLOW-ETAPES.md · montage : 13-webflow/etapes-montage.md
  *
  * Ciblage par attributs data-steps-* uniquement (aucune classe). Le module :
@@ -37,6 +37,8 @@
  *    par page (pas rejouée au changement de palier).
  *  - v1.9.1 (Kevin : le cadre gris se voyait derrière la photo pendant le volet) : le volet découpe le cadre des photos
  *    ([data-steps-photos], fond gris compris) et non plus la photo seule.
+ *  - v1.9.3 (12/12, Kevin : « aucun conflit de ce genre ») : noms réutilisés renommés (open → isOpen dans go(), play → playIntro
+ *    pour l'apparition, c → fn au nettoyage) ; aucun bug en ligne, contrôle ESLint no-shadow / no-redeclare propre.
  *  - v1.9.2 (Nadia et Kevin) : l'apparition suit le facteur de lenteur commun de SectionReveal (window.SectionReveal.slow).
  *
  * Dépendances : GSAP + SplitText (réglages GSAP du site Webflow). Pas de ScrollTrigger, pas de Lenis.
