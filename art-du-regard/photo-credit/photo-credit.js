@@ -1,5 +1,5 @@
 /*!
- * PhotoCredit v1.1.0 (06/12/2026) · crédit « Photographe : Adeline Este » sur les photos de son reportage (L'Art du Regard)
+ * PhotoCredit v1.2.0 (14/12/2026) · crédit « Photographe : Adeline Este » sur les photos de son reportage (L'Art du Regard)
  * module NK Studio créa · montage : ArtDuRegard/13-webflow/credits-photo-montage.md
  *
  * Kevin (06/12) : sur toutes les photos d'Adeline Este, en tout petit, directement sur la photo, avec un lien vers son site.
@@ -30,6 +30,8 @@
  *   (menus exclus), avec creator = Adeline Este, creditText, copyrightNotice, license / acquireLicensePage = mentions
  *   légales (métadonnées de licence lues par Google Images). Remis à jour après chaque changement du DOM.
  *   Pour revenir au crédit visible : VISIBLE = true (classe photo-credit publiée grâce au modèle caché du Footer).
+ * v1.2.0 (14/12) : 42 photos des étapes « La séance » des fiches ajoutées à la liste (pas le tatouage « soleil et vague »,
+ *   photo de l'ancien site). Crédit toujours invisible.
  * Aucune dépendance.
  */
 (function () {
@@ -80,9 +82,31 @@
     'prestations-portrait-mains-visage prestations-seance-sourcils-vue-dessus prestations-sourcils-mesure-compas ' +
     'prestations-spray-tan-visage valerie-portrait-miroir-dore-institut-biscarrosse-hd '
   ).trim().split(' ');
+  // v1.2.0 : photos des étapes « La séance » des fiches (« seance-…-biscarrosse »).
+  var S = (
+    'areole-bureau-consultation areole-outils-mesure-dessin areole-table-de-soin-serviette ' +
+    'areole-valerie-echange-cliente areole-valerie-portrait eye-liner-dermographe-ras-des-cils ' +
+    'eye-liner-dermographes-dore-argente eye-liner-dessin-crayon-cliente-yeux-ouverts ' +
+    'eye-liner-regard-gros-plan-oeil eye-liner-valerie-entree-institut levres-poudrees-contour-levres-pinceau ' +
+    'levres-poudrees-dermographe-levres-gros-plan levres-poudrees-pigments-levres-flacons ' +
+    'levres-poudrees-preparation-pigment-plateau levres-poudrees-valerie-portrait ' +
+    'ongles-nuancier-couleurs-vernis ongles-pose-gel-main-coussin ongles-valerie-manucure-lampe ' +
+    'poudrees-dermographe-sourcil-cliente-allongee poudrees-pigments-sourcils-flacons ' +
+    'poudrees-trace-sourcils-crayon poudrees-valerie-echange-cliente poudrees-valerie-portrait-institut ' +
+    'rattrapage-examen-sourcils-cliente-yeux-ouverts rattrapage-mesure-compas-sourcils ' +
+    'rattrapage-preparation-materiel-mains-gantees rattrapage-produits-apres-soin ' +
+    'rattrapage-salle-de-soin-table-lampe rehaussement-cils-applicateur-cils-gros-plan ' +
+    'rehaussement-cils-cils-gabarit-silicone rehaussement-cils-patchs-paupieres-cliente-allongee ' +
+    'rehaussement-cils-pose-patchs-silicone rehaussement-cils-regard-gros-plan ' +
+    'taches-de-rousseur-dermographe-pommette taches-de-rousseur-pigment-godet-dermographe ' +
+    'taches-de-rousseur-reperage-visage-cliente taches-de-rousseur-valerie-conseil-cliente ' +
+    'taches-de-rousseur-valerie-portrait-sourire tatouage-fin-bureau-institut ' +
+    'tatouage-fin-dermographe-motif-poignet tatouage-fin-valerie-cliente-bureau tatouage-fin-valerie-institut '
+  ).trim().split(' ');
   var ADELINE = {};
   B.forEach(function (n) { ADELINE[n + '-biscarrosse'] = 1; });
   O.forEach(function (n) { ADELINE[n] = 1; });
+  S.forEach(function (n) { ADELINE['seance-' + n + '-biscarrosse'] = 1; });
 
   function baseName(src) {
     if (!src) return '';
