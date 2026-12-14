@@ -1,5 +1,5 @@
 /*!
- * PhotoCredit v1.2.0 (14/12/2026) · crédit « Photographe : Adeline Este » sur les photos de son reportage (L'Art du Regard)
+ * PhotoCredit v1.3.0 (14/12/2026) · crédit « Photographe : Adeline Este » sur les photos de son reportage (L'Art du Regard)
  * module NK Studio créa · montage : ArtDuRegard/13-webflow/credits-photo-montage.md
  *
  * Kevin (06/12) : sur toutes les photos d'Adeline Este, en tout petit, directement sur la photo, avec un lien vers son site.
@@ -32,6 +32,7 @@
  *   Pour revenir au crédit visible : VISIBLE = true (classe photo-credit publiée grâce au modèle caché du Footer).
  * v1.2.0 (14/12) : 42 photos des étapes « La séance » des fiches ajoutées à la liste (pas le tatouage « soleil et vague »,
  *   photo de l'ancien site). Crédit toujours invisible.
+ * v1.3.0 (14/12) : 7 photos des tarifs des fiches et le gros plan de sourcil (Powderbrows, « Vos envies »).
  * Aucune dépendance.
  */
 (function () {
@@ -73,6 +74,10 @@
     'tatouage-fin-avant-bras tatouage-fin-avant-bras-dermographe tatouage-fin-soleil-poignet ' +
     'valerie-consultation-bureau-institut valerie-ducousso-gruss-portrait valerie-entree-institut-l-art-du-regard ' +
     'valerie-fondatrice-institut valerie-portrait-decor-dore-institut valerie-portrait-miroir-dore-institut ' +
+    'fiche-tarifs-poudrees-sourcils-dessines-main-gantee fiche-tarifs-rattrapage-sourcils-mesure-compas ' +
+    'fiche-tarifs-ras-de-cils-cils-gros-plan-oeil-ferme fiche-tarifs-levres-poudrees-bouche-gros-plan ' +
+    'fiche-tarifs-taches-de-rousseur-nez-pommettes-gros-plan fiche-tarifs-areole-salle-de-soin ' +
+    'fiche-tarifs-rehaussement-cils-gabarit-gros-plan seance-poudrees-sourcils-gros-plan ' +
     'valerie-trace-sourcils-crayon-cliente '
   ).trim().split(' ');
   var O = (
