@@ -1,5 +1,5 @@
 /*!
- * PhotoCredit v1.3.0 (14/12/2026) · crédit « Photographe : Adeline Este » sur les photos de son reportage (L'Art du Regard)
+ * PhotoCredit v1.4.0 (14/12/2026) · crédit « Photographe : Adeline Este » sur les photos de son reportage (L'Art du Regard)
  * module NK Studio créa · montage : ArtDuRegard/13-webflow/credits-photo-montage.md
  *
  * Kevin (06/12) : sur toutes les photos d'Adeline Este, en tout petit, directement sur la photo, avec un lien vers son site.
@@ -33,6 +33,8 @@
  * v1.2.0 (14/12) : 42 photos des étapes « La séance » des fiches ajoutées à la liste (pas le tatouage « soleil et vague »,
  *   photo de l'ancien site). Crédit toujours invisible.
  * v1.3.0 (14/12) : 7 photos des tarifs des fiches et le gros plan de sourcil (Powderbrows, « Vos envies »).
+ * v1.4.0 (14/12) : ces photos sont reconnues au début de leur nom (seance-…, fiche-tarifs-…), plus besoin de les lister ;
+ *   exceptions : PAS_ADELINE (tatouages de l'ancien site).
  * Aucune dépendance.
  */
 (function () {
@@ -74,10 +76,6 @@
     'tatouage-fin-avant-bras tatouage-fin-avant-bras-dermographe tatouage-fin-soleil-poignet ' +
     'valerie-consultation-bureau-institut valerie-ducousso-gruss-portrait valerie-entree-institut-l-art-du-regard ' +
     'valerie-fondatrice-institut valerie-portrait-decor-dore-institut valerie-portrait-miroir-dore-institut ' +
-    'fiche-tarifs-poudrees-sourcils-dessines-main-gantee fiche-tarifs-rattrapage-sourcils-mesure-compas ' +
-    'fiche-tarifs-ras-de-cils-cils-gros-plan-oeil-ferme fiche-tarifs-levres-poudrees-bouche-gros-plan ' +
-    'fiche-tarifs-taches-de-rousseur-nez-pommettes-gros-plan fiche-tarifs-areole-salle-de-soin ' +
-    'fiche-tarifs-rehaussement-cils-gabarit-gros-plan seance-poudrees-sourcils-gros-plan ' +
     'valerie-trace-sourcils-crayon-cliente '
   ).trim().split(' ');
   var O = (
@@ -87,31 +85,13 @@
     'prestations-portrait-mains-visage prestations-seance-sourcils-vue-dessus prestations-sourcils-mesure-compas ' +
     'prestations-spray-tan-visage valerie-portrait-miroir-dore-institut-biscarrosse-hd '
   ).trim().split(' ');
-  // v1.2.0 : photos des étapes « La séance » des fiches (« seance-…-biscarrosse »).
-  var S = (
-    'areole-bureau-consultation areole-outils-mesure-dessin areole-table-de-soin-serviette ' +
-    'areole-valerie-echange-cliente areole-valerie-portrait eye-liner-dermographe-ras-des-cils ' +
-    'eye-liner-dermographes-dore-argente eye-liner-dessin-crayon-cliente-yeux-ouverts ' +
-    'eye-liner-regard-gros-plan-oeil eye-liner-valerie-entree-institut levres-poudrees-contour-levres-pinceau ' +
-    'levres-poudrees-dermographe-levres-gros-plan levres-poudrees-pigments-levres-flacons ' +
-    'levres-poudrees-preparation-pigment-plateau levres-poudrees-valerie-portrait ' +
-    'ongles-nuancier-couleurs-vernis ongles-pose-gel-main-coussin ongles-valerie-manucure-lampe ' +
-    'poudrees-dermographe-sourcil-cliente-allongee poudrees-pigments-sourcils-flacons ' +
-    'poudrees-trace-sourcils-crayon poudrees-valerie-echange-cliente poudrees-valerie-portrait-institut ' +
-    'rattrapage-examen-sourcils-cliente-yeux-ouverts rattrapage-mesure-compas-sourcils ' +
-    'rattrapage-preparation-materiel-mains-gantees rattrapage-produits-apres-soin ' +
-    'rattrapage-salle-de-soin-table-lampe rehaussement-cils-applicateur-cils-gros-plan ' +
-    'rehaussement-cils-cils-gabarit-silicone rehaussement-cils-patchs-paupieres-cliente-allongee ' +
-    'rehaussement-cils-pose-patchs-silicone rehaussement-cils-regard-gros-plan ' +
-    'taches-de-rousseur-dermographe-pommette taches-de-rousseur-pigment-godet-dermographe ' +
-    'taches-de-rousseur-reperage-visage-cliente taches-de-rousseur-valerie-conseil-cliente ' +
-    'taches-de-rousseur-valerie-portrait-sourire tatouage-fin-bureau-institut ' +
-    'tatouage-fin-dermographe-motif-poignet tatouage-fin-valerie-cliente-bureau tatouage-fin-valerie-institut '
-  ).trim().split(' ');
+  // v1.4.0 : photos des étapes « La séance » et des tarifs des fiches (« seance-… », « fiche-tarifs-… ») : toutes d'Adeline,
+  // sauf celles-ci (ancien site de Valérie).
+  var FICHES = /^(seance|fiche-tarifs)-.+-biscarrosse$/;
+  var PAS_ADELINE = /^(seance-tatouage-fin-tatouage-soleil-vague-avant-bras|fiche-tarifs-tatouage-fin-palmier-avant-bras)-biscarrosse$/;
   var ADELINE = {};
   B.forEach(function (n) { ADELINE[n + '-biscarrosse'] = 1; });
   O.forEach(function (n) { ADELINE[n] = 1; });
-  S.forEach(function (n) { ADELINE['seance-' + n + '-biscarrosse'] = 1; });
 
   function baseName(src) {
     if (!src) return '';
@@ -122,8 +102,10 @@
     return n.toLowerCase();
   }
 
+  function known(n) { return !!ADELINE[n] || (FICHES.test(n) && !PAS_ADELINE.test(n)); }
+
   function isAdeline(img) {
-    return ADELINE[baseName(img.getAttribute('src'))] || ADELINE[baseName(img.currentSrc)];
+    return known(baseName(img.getAttribute('src'))) || known(baseName(img.currentSrc));
   }
 
   var TEXTY = /^(P|SPAN|H[1-6]|LI|BLOCKQUOTE|LABEL|STRONG|EM)$/;
