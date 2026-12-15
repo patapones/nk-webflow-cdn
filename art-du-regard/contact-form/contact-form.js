@@ -1,9 +1,10 @@
 /*!
- * ContactForm v1.6.0 (15/12/2026) · étiquettes qui remontent + liste « Objet » sur mesure (L'Art du Regard) · module NK Studio créa
+ * ContactForm v1.7.0 (15/12/2026) · étiquettes qui remontent + liste « Objet » sur mesure (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/contact-montage.md (15/12/2026). Référence de geste : savor.it/contact.
  *
  * Ciblage : [data-form-group] = un champ (étiquette .contact-form__label + champ .contact-form__field) ;
  *           [data-form-group="select"] = le choix « Objet de votre demande » (select natif gardé pour l'envoi).
+ * - 1.7.0 : messages d'erreur sur plusieurs lignes entièrement visibles (téléphone : ils étaient coupés à la 2e ligne).
  * - 1.6.0 : téléphone français uniquement (plan de numérotation ARCEP) : 10 chiffres, 01 à 05 (fixes), 06 / 07 (portables),
  *   09 (box) ; +33 / 0033 ramenés au 0. Refusés : numéros spéciaux et surtaxés en 08 (risque d'arnaque au rappel),
  *   étrangers, tranches réservées à la fiction (ARCEP : 01 99 00, 02 61 91, 06 39 98), suites évidentes (même chiffre,
@@ -58,7 +59,7 @@
     ".cf-option__dot{flex:none;width:.3rem;height:.3rem;margin-right:.6rem;border-radius:50%;background:var(--color--title,#323232);transform:scale(0);transition:transform .4s " + EASE_OUT + "}",
     ".cf-option[aria-selected=true] .cf-option__dot{transform:none}",
     ".cf-error{display:block;margin:0;overflow:hidden;max-height:0;opacity:0;font-size:.75rem;line-height:1.5;color:var(--color--error,#a8463a);transition:max-height .4s " + EASE_OUT + ",opacity .4s " + EASE_OUT + ",padding .4s " + EASE_OUT + "}",
-    ".cf-error.is-shown{max-height:3em;opacity:1;padding-top:.4rem}",
+    ".cf-error.is-shown{max-height:8em;opacity:1;padding-top:.4rem}",
     ".contact-form__group.is-invalid .contact-form__field{border-bottom-color:var(--color--error,#a8463a)}",
     ".contact-form__consent.is-invalid .contact-form__checkbox{border-color:var(--color--error,#a8463a)}",
     ".cf-submit-wait,.cf-submit-wait:hover{opacity:.4!important}",
