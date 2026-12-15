@@ -1,9 +1,14 @@
 /*!
- * ContactForm v1.5.0 (15/12/2026) · étiquettes qui remontent + liste « Objet » sur mesure (L'Art du Regard) · module NK Studio créa
+ * ContactForm v1.6.0 (15/12/2026) · étiquettes qui remontent + liste « Objet » sur mesure (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/contact-montage.md (15/12/2026). Référence de geste : savor.it/contact.
  *
  * Ciblage : [data-form-group] = un champ (étiquette .contact-form__label + champ .contact-form__field) ;
  *           [data-form-group="select"] = le choix « Objet de votre demande » (select natif gardé pour l'envoi).
+ * - 1.6.0 : téléphone français uniquement (plan de numérotation ARCEP) : 10 chiffres, 01 à 05 (fixes), 06 / 07 (portables),
+ *   09 (box) ; +33 / 0033 ramenés au 0. Refusés : numéros spéciaux et surtaxés en 08 (risque d'arnaque au rappel),
+ *   étrangers, tranches réservées à la fiction (ARCEP : 01 99 00, 02 61 91, 06 39 98), suites évidentes (même chiffre,
+ *   0123456789, 06 12 34 56 78). Liens refusés dans le message (http, www, nom de domaine, balises) : anti-spam et
+ *   pas de lien cliquable piégé dans l'e-mail reçu par Valérie.
  * - 1.5.0 : téléphone (facultatif) au format français : 10 chiffres commençant par 0 (01 à 09), ou +33 / 0033 suivi de
  *   9 chiffres ; autres pays acceptés seulement avec l'indicatif + (8 à 15 chiffres). Espaces, points, tirets tolérés.
  * - 1.4.0 : plus de transition posée en ligne sur le bouton d'envoi (elle écrasait le survol « calque qui monte »
@@ -252,10 +257,14 @@
     nomFormat: "Votre pr\u00e9nom et votre nom ne peuvent contenir que des lettres.",
     email: "Indiquez votre adresse e-mail.",
     emailFormat: "V\u00e9rifiez votre adresse e-mail (par exemple : prenom@exemple.fr).",
-    tel: "V\u00e9rifiez votre num\u00e9ro de t\u00e9l\u00e9phone (par exemple : 06 12 34 56 78).",
+    tel: "Indiquez un num\u00e9ro fran\u00e7ais \u00e0 10 chiffres (par exemple : 06 xx xx xx xx).",
+    telSpecial: "Les num\u00e9ros sp\u00e9ciaux en 08 ne sont pas accept\u00e9s : indiquez votre portable ou votre fixe.",
+    telFaux: "Ce num\u00e9ro ne semble pas valide : v\u00e9rifiez-le.",
     message: "\u00c9crivez votre message.",
+    lien: "Les liens ne sont pas accept\u00e9s dans le message : d\u00e9crivez votre demande en quelques mots.",
     consent: "Cochez la case pour que Val\u00e9rie puisse vous r\u00e9pondre."
   };
+  var LINK_RE = /(https?:\/\/|www\.|<\s*a\s|href\s*=|\[url|\b[a-z0-9-]{2,}\.(com|fr|net|org|io|co|info|biz|ru|cn|xyz|top|site|online|shop|store|app|link|ly|me|eu|de|be|ch|uk|us|tk|ml|ga|gq|cf|click|live|club|pro|bit)\b)/i;
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
   function errorFor(field) {
@@ -266,12 +275,19 @@
     if (field.type === "tel") {
       if (!v) return "";
       if (!/^[+\d\s.()-]+$/.test(v)) return MESSAGES.tel;
-      var n = v.replace(/[\s.()-]/g, "");
-      var fr = /^0[1-9]\d{8}$/.test(n) || /^(\+33|0033)[1-9]\d{8}$/.test(n);
-      var intl = /^\+(?!33)[1-9]\d{7,14}$/.test(n);
-      return fr || intl ? "" : MESSAGES.tel;
+      var n = v.replace(/[\s.()-]/g, "").replace(/^(\+33|0033)/, "0");
+      if (!/^0\d{9}$/.test(n)) return MESSAGES.tel;
+      if (n.charAt(1) === "8") return MESSAGES.telSpecial;
+      if (!/^0[1-79]/.test(n)) return MESSAGES.tel;
+      // tranches r\u00e9serv\u00e9es aux \u0153uvres de fiction (ARCEP) et suites \u00e9videntes
+      if (/^0(19900|26191|63998)/.test(n)) return MESSAGES.telFaux;
+      if (/^0\d(\d)\1{7}$/.test(n) || n === "0123456789" || n === "0612345678" || n === "0712345678" || /^0\d(00){4}$/.test(n)) return MESSAGES.telFaux;
+      return "";
     }
-    if (field.tagName === "TEXTAREA") return field.required && !v ? MESSAGES.message : "";
+    if (field.tagName === "TEXTAREA") {
+      if (!v) return field.required ? MESSAGES.message : "";
+      return LINK_RE.test(v) ? MESSAGES.lien : "";
+    }
     if (!v) return field.required ? MESSAGES.nom : "";
     return /^[A-Za-z\u00C0-\u024F' \u2019.-]+$/.test(v) && /[A-Za-z\u00C0-\u024F]{2}/.test(v) ? "" : MESSAGES.nomFormat;
   }
