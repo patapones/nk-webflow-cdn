@@ -1,9 +1,11 @@
 /*!
- * ContactForm v1.1.0 (15/12/2026) · étiquettes qui remontent + liste « Objet » sur mesure (L'Art du Regard) · module NK Studio créa
+ * ContactForm v1.2.0 (15/12/2026) · étiquettes qui remontent + liste « Objet » sur mesure (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/contact-montage.md (15/12/2026). Référence de geste : savor.it/contact.
  *
  * Ciblage : [data-form-group] = un champ (étiquette .contact-form__label + champ .contact-form__field) ;
  *           [data-form-group="select"] = le choix « Objet de votre demande » (select natif gardé pour l'envoi).
+ * - 1.2.0 : messages d'erreur sous chaque champ (en quittant le champ s'il a déjà été touché, et à l'envoi) ; bulles
+ *   natives du navigateur remplacées ; aria-invalid + aria-describedby ; 1re erreur focalisée à l'envoi.
  * - 1.1.0 : message (textarea) sur une ligne au repos (rows=1) et qui grandit à la saisie (field-sizing si le navigateur
  *   le connaît, sinon hauteur recalculée ici).
  * - Champs texte : classe is-up sur le groupe quand le champ a le focus ou une valeur (l'étiquette remonte et rapetisse),
@@ -44,7 +46,11 @@
     ".cf-option:hover .cf-option__text,.cf-option.is-active .cf-option__text{transform:translateX(.35rem)}",
     ".cf-option__dot{flex:none;width:.3rem;height:.3rem;margin-right:.6rem;border-radius:50%;background:var(--color--title,#323232);transform:scale(0);transition:transform .4s " + EASE_OUT + "}",
     ".cf-option[aria-selected=true] .cf-option__dot{transform:none}",
-    "@media (prefers-reduced-motion: reduce){.contact-form__label,.cf-roll__cur,.cf-roll__next,.cf-chevron,.cf-panel,.cf-option,.cf-option__text,.cf-option__dot{transition-duration:.01s!important}}"
+    ".cf-error{display:block;margin:0;overflow:hidden;max-height:0;opacity:0;font-size:.75rem;line-height:1.5;color:var(--color--error,#a8463a);transition:max-height .4s " + EASE_OUT + ",opacity .4s " + EASE_OUT + ",padding .4s " + EASE_OUT + "}",
+    ".cf-error.is-shown{max-height:3em;opacity:1;padding-top:.4rem}",
+    ".contact-form__group.is-invalid .contact-form__field{border-bottom-color:var(--color--error,#a8463a)}",
+    ".contact-form__consent.is-invalid .contact-form__checkbox{border-color:var(--color--error,#a8463a)}",
+    "@media (prefers-reduced-motion: reduce){.contact-form__label,.cf-roll__cur,.cf-roll__next,.cf-chevron,.cf-panel,.cf-option,.cf-option__text,.cf-option__dot,.cf-error{transition-duration:.01s!important}}"
   ].join("\n");
 
   function injectCss() {
@@ -232,6 +238,75 @@
     }
   }
 
+
+  var MESSAGES = {
+    objet: "Choisissez l\u2019objet de votre demande.",
+    nom: "Indiquez votre pr\u00e9nom et votre nom.",
+    nomFormat: "Votre pr\u00e9nom et votre nom ne peuvent contenir que des lettres.",
+    email: "Indiquez votre adresse e-mail.",
+    emailFormat: "V\u00e9rifiez votre adresse e-mail (par exemple : prenom@exemple.fr).",
+    tel: "V\u00e9rifiez votre num\u00e9ro de t\u00e9l\u00e9phone.",
+    message: "\u00c9crivez votre message.",
+    consent: "Cochez la case pour que Val\u00e9rie puisse vous r\u00e9pondre."
+  };
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+  function errorFor(field) {
+    var v = (field.value || "").trim();
+    if (field.type === "checkbox") return field.required && !field.checked ? MESSAGES.consent : "";
+    if (field.tagName === "SELECT") return field.required && !field.value ? MESSAGES.objet : "";
+    if (field.type === "email") { if (!v) return field.required ? MESSAGES.email : ""; return EMAIL_RE.test(v) ? "" : MESSAGES.emailFormat; }
+    if (field.type === "tel") { if (!v) return ""; return v.replace(/\D/g, "").length >= 10 && /^[+\d\s().-]+$/.test(v) ? "" : MESSAGES.tel; }
+    if (field.tagName === "TEXTAREA") return field.required && !v ? MESSAGES.message : "";
+    if (!v) return field.required ? MESSAGES.nom : "";
+    return /^[A-Za-z\u00C0-\u024F' \u2019.-]+$/.test(v) && /[A-Za-z\u00C0-\u024F]{2}/.test(v) ? "" : MESSAGES.nomFormat;
+  }
+
+  function initValidation(form) {
+    if (form.getAttribute("data-cf-validation")) return;
+    form.setAttribute("data-cf-validation", "");
+    form.setAttribute("novalidate", "");
+    var entries = [];
+    Array.prototype.slice.call(form.querySelectorAll("[data-form-group], .contact-form__consent")).forEach(function (box, i) {
+      var field = box.querySelector("select, input, textarea");
+      if (!field) return;
+      var msg = doc.createElement("p");
+      msg.className = "cf-error";
+      msg.id = "cf-error-" + (i + 1);
+      msg.setAttribute("aria-live", "polite");
+      box.parentNode.insertBefore(msg, box.nextSibling);
+      var target = box.querySelector(".cf-button") || field;
+      var described = (target.getAttribute("aria-describedby") || "").split(" ").filter(Boolean);
+      described.push(msg.id);
+      target.setAttribute("aria-describedby", described.join(" "));
+      var entry = { box: box, field: field, target: target, msg: msg, touched: false };
+      entries.push(entry);
+      function check() { return show(entry, errorFor(field)); }
+      var leave = field.tagName === "SELECT" || field.type === "checkbox" ? "change" : "blur";
+      field.addEventListener(leave, function () { entry.touched = true; check(); });
+      field.addEventListener("input", function () { if (entry.touched || entry.box.classList.contains("is-invalid")) check(); });
+      if (field.type === "checkbox") field.addEventListener("change", check);
+    });
+    function show(entry, text) {
+      var bad = !!text;
+      entry.box.classList.toggle("is-invalid", bad);
+      if (bad) { entry.msg.textContent = text; entry.target.setAttribute("aria-invalid", "true"); }
+      else entry.target.removeAttribute("aria-invalid");
+      entry.msg.classList.toggle("is-shown", bad);
+      return !bad;
+    }
+    form.addEventListener("submit", function (e) {
+      var first = null;
+      entries.forEach(function (entry) { entry.touched = true; if (!show(entry, errorFor(entry.field)) && !first) first = entry; });
+      if (first) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        first.target.focus({ preventScroll: true });
+        first.box.scrollIntoView({ block: "center", behavior: "smooth" });
+      }
+    }, true);
+  }
+
   function init() {
     var groups = Array.prototype.slice.call(doc.querySelectorAll("[data-form-group]:not([data-form-ready])"));
     if (!groups.length) return;
@@ -242,6 +317,9 @@
       if (group.getAttribute("data-form-group") === "select") initSelectGroup(group, selectCount++);
       else initTextGroup(group);
     });
+    var forms = [];
+    groups.forEach(function (group) { var f = group.closest("form"); if (f && forms.indexOf(f) < 0) forms.push(f); });
+    forms.forEach(initValidation);
   }
 
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", init);
