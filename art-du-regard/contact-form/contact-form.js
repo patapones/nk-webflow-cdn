@@ -1,9 +1,11 @@
 /*!
- * ContactForm v1.2.0 (15/12/2026) · étiquettes qui remontent + liste « Objet » sur mesure (L'Art du Regard) · module NK Studio créa
+ * ContactForm v1.3.0 (15/12/2026) · étiquettes qui remontent + liste « Objet » sur mesure (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/contact-montage.md (15/12/2026). Référence de geste : savor.it/contact.
  *
  * Ciblage : [data-form-group] = un champ (étiquette .contact-form__label + champ .contact-form__field) ;
  *           [data-form-group="select"] = le choix « Objet de votre demande » (select natif gardé pour l'envoi).
+ * - 1.3.0 : bouton d'envoi atténué (classe cf-submit-wait) tant qu'un champ obligatoire manque ou est mal rempli ;
+ *   il reste cliquable (un clic affiche les erreurs) et retrouve sa pleine couleur quand tout est valide.
  * - 1.2.0 : messages d'erreur sous chaque champ (en quittant le champ s'il a déjà été touché, et à l'envoi) ; bulles
  *   natives du navigateur remplacées ; aria-invalid + aria-describedby ; 1re erreur focalisée à l'envoi.
  * - 1.1.0 : message (textarea) sur une ligne au repos (rows=1) et qui grandit à la saisie (field-sizing si le navigateur
@@ -50,6 +52,7 @@
     ".cf-error.is-shown{max-height:3em;opacity:1;padding-top:.4rem}",
     ".contact-form__group.is-invalid .contact-form__field{border-bottom-color:var(--color--error,#a8463a)}",
     ".contact-form__consent.is-invalid .contact-form__checkbox{border-color:var(--color--error,#a8463a)}",
+    ".cf-submit-wait,.cf-submit-wait:hover{opacity:.4!important}",
     "@media (prefers-reduced-motion: reduce){.contact-form__label,.cf-roll__cur,.cf-roll__next,.cf-chevron,.cf-panel,.cf-option,.cf-option__text,.cf-option__dot,.cf-error{transition-duration:.01s!important}}"
   ].join("\n");
 
@@ -294,6 +297,19 @@
       else entry.target.removeAttribute("aria-invalid");
       entry.msg.classList.toggle("is-shown", bad);
       return !bad;
+    }
+    var submit = form.querySelector("[type=submit]");
+    function updateSubmit() {
+      if (!submit) return;
+      var ready = entries.every(function (entry) { return !errorFor(entry.field); });
+      submit.classList.toggle("cf-submit-wait", !ready);
+    }
+    if (submit) {
+      submit.style.transition = "opacity .4s " + EASE_IO;
+      form.addEventListener("input", updateSubmit);
+      form.addEventListener("change", updateSubmit);
+      updateSubmit();
+      setTimeout(updateSubmit, 600);
     }
     form.addEventListener("submit", function (e) {
       var first = null;
