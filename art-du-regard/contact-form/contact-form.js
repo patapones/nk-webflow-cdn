@@ -1,9 +1,11 @@
 /*!
- * ContactForm v1.4.0 (15/12/2026) · étiquettes qui remontent + liste « Objet » sur mesure (L'Art du Regard) · module NK Studio créa
+ * ContactForm v1.5.0 (15/12/2026) · étiquettes qui remontent + liste « Objet » sur mesure (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/contact-montage.md (15/12/2026). Référence de geste : savor.it/contact.
  *
  * Ciblage : [data-form-group] = un champ (étiquette .contact-form__label + champ .contact-form__field) ;
  *           [data-form-group="select"] = le choix « Objet de votre demande » (select natif gardé pour l'envoi).
+ * - 1.5.0 : téléphone (facultatif) au format français : 10 chiffres commençant par 0 (01 à 09), ou +33 / 0033 suivi de
+ *   9 chiffres ; autres pays acceptés seulement avec l'indicatif + (8 à 15 chiffres). Espaces, points, tirets tolérés.
  * - 1.4.0 : plus de transition posée en ligne sur le bouton d'envoi (elle écrasait le survol « calque qui monte »
  *   réglé dans le Style panel, qui gère aussi le fondu d'opacité).
  * - 1.3.0 : bouton d'envoi atténué (classe cf-submit-wait) tant qu'un champ obligatoire manque ou est mal rempli ;
@@ -250,7 +252,7 @@
     nomFormat: "Votre pr\u00e9nom et votre nom ne peuvent contenir que des lettres.",
     email: "Indiquez votre adresse e-mail.",
     emailFormat: "V\u00e9rifiez votre adresse e-mail (par exemple : prenom@exemple.fr).",
-    tel: "V\u00e9rifiez votre num\u00e9ro de t\u00e9l\u00e9phone.",
+    tel: "V\u00e9rifiez votre num\u00e9ro de t\u00e9l\u00e9phone (par exemple : 06 12 34 56 78).",
     message: "\u00c9crivez votre message.",
     consent: "Cochez la case pour que Val\u00e9rie puisse vous r\u00e9pondre."
   };
@@ -261,7 +263,14 @@
     if (field.type === "checkbox") return field.required && !field.checked ? MESSAGES.consent : "";
     if (field.tagName === "SELECT") return field.required && !field.value ? MESSAGES.objet : "";
     if (field.type === "email") { if (!v) return field.required ? MESSAGES.email : ""; return EMAIL_RE.test(v) ? "" : MESSAGES.emailFormat; }
-    if (field.type === "tel") { if (!v) return ""; return v.replace(/\D/g, "").length >= 10 && /^[+\d\s().-]+$/.test(v) ? "" : MESSAGES.tel; }
+    if (field.type === "tel") {
+      if (!v) return "";
+      if (!/^[+\d\s.()-]+$/.test(v)) return MESSAGES.tel;
+      var n = v.replace(/[\s.()-]/g, "");
+      var fr = /^0[1-9]\d{8}$/.test(n) || /^(\+33|0033)[1-9]\d{8}$/.test(n);
+      var intl = /^\+(?!33)[1-9]\d{7,14}$/.test(n);
+      return fr || intl ? "" : MESSAGES.tel;
+    }
     if (field.tagName === "TEXTAREA") return field.required && !v ? MESSAGES.message : "";
     if (!v) return field.required ? MESSAGES.nom : "";
     return /^[A-Za-z\u00C0-\u024F' \u2019.-]+$/.test(v) && /[A-Za-z\u00C0-\u024F]{2}/.test(v) ? "" : MESSAGES.nomFormat;
