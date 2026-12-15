@@ -1,9 +1,11 @@
 /*!
- * ContactForm v1.0.0 (15/12/2026) · étiquettes qui remontent + liste « Objet » sur mesure (L'Art du Regard) · module NK Studio créa
+ * ContactForm v1.1.0 (15/12/2026) · étiquettes qui remontent + liste « Objet » sur mesure (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/contact-montage.md (15/12/2026). Référence de geste : savor.it/contact.
  *
  * Ciblage : [data-form-group] = un champ (étiquette .contact-form__label + champ .contact-form__field) ;
  *           [data-form-group="select"] = le choix « Objet de votre demande » (select natif gardé pour l'envoi).
+ * - 1.1.0 : message (textarea) sur une ligne au repos (rows=1) et qui grandit à la saisie (field-sizing si le navigateur
+ *   le connaît, sinon hauteur recalculée ici).
  * - Champs texte : classe is-up sur le groupe quand le champ a le focus ou une valeur (l'étiquette remonte et rapetisse),
  *   is-focus pendant le focus. Les placeholders sont retirés (l'étiquette visible les remplace).
  * - Objet : le select natif est caché visuellement (toujours dans le formulaire, toujours « required ») ; un bouton
@@ -57,6 +59,18 @@
     var field = group.querySelector("input, textarea");
     if (!field) return;
     field.removeAttribute("placeholder");
+    if (field.tagName === "TEXTAREA") {
+      field.rows = 1;
+      var sizesItself = window.CSS && CSS.supports && CSS.supports("field-sizing", "content");
+      if (!sizesItself) {
+        var grow = function () {
+          field.style.height = "auto";
+          field.style.height = (field.scrollHeight + field.offsetHeight - field.clientHeight) + "px";
+        };
+        field.addEventListener("input", grow);
+        grow();
+      }
+    }
     function refresh() {
       var focused = doc.activeElement === field;
       group.classList.toggle("is-focus", focused);
