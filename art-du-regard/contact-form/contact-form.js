@@ -1,9 +1,11 @@
 /*!
- * ContactForm v1.3.0 (15/12/2026) · étiquettes qui remontent + liste « Objet » sur mesure (L'Art du Regard) · module NK Studio créa
+ * ContactForm v1.4.0 (15/12/2026) · étiquettes qui remontent + liste « Objet » sur mesure (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/contact-montage.md (15/12/2026). Référence de geste : savor.it/contact.
  *
  * Ciblage : [data-form-group] = un champ (étiquette .contact-form__label + champ .contact-form__field) ;
  *           [data-form-group="select"] = le choix « Objet de votre demande » (select natif gardé pour l'envoi).
+ * - 1.4.0 : plus de transition posée en ligne sur le bouton d'envoi (elle écrasait le survol « calque qui monte »
+ *   réglé dans le Style panel, qui gère aussi le fondu d'opacité).
  * - 1.3.0 : bouton d'envoi atténué (classe cf-submit-wait) tant qu'un champ obligatoire manque ou est mal rempli ;
  *   il reste cliquable (un clic affiche les erreurs) et retrouve sa pleine couleur quand tout est valide.
  * - 1.2.0 : messages d'erreur sous chaque champ (en quittant le champ s'il a déjà été touché, et à l'envoi) ; bulles
@@ -305,7 +307,6 @@
       submit.classList.toggle("cf-submit-wait", !ready);
     }
     if (submit) {
-      submit.style.transition = "opacity .4s " + EASE_IO;
       form.addEventListener("input", updateSubmit);
       form.addEventListener("change", updateSubmit);
       updateSubmit();
