@@ -105,4 +105,22 @@ html.mnav-open .header { transform: none !important; }
 }
 
 /* 6. Mouvement réduit */
-@media (prefers-reduced-motion: reduce) { .mbar, .burger, .burger__dot, .burger__line, [data-mi="item"], [data-mi="line"] > *, [data-mi="line"]::after, [data-mi="photo"], [data-mi="photo"] img, .mnav__char, .mnav__cta, .mnav__quick > *, .mnav, .mnav__screen, .msheet, .msheet__veil, .msheet__panel { transition-duration: 0.01s !important; transition-delay: 0s !important; } [data-mi="item"], [data-mi="line"] > *, [data-mi="line"]::after, [data-mi="photo"] img, .mnav__char, .mnav__cta, .mnav__quick > * { transform: none !important; } [data-mi="photo"] { clip-path: none !important; } .orient .rotate-phone__phone, .orient .rotate-phone__arrow-line, .orient .rotate-phone__arrow-head, .orient .rotate-phone__ghost { animation: none; } }
+/* v1.5.0 (16/12/2026) : libellé « Menu » sous l'icône. Les deux mots sont posés l'un sur l'autre dans le Designer (.burger__word, masque .burger__label) ;
+   à l'ouverture, « Menu » monte et sort, « Fermer » arrive par le bas (roulement, comme le choix du formulaire). Pas de surlignage au toucher. */
+.burger { -webkit-tap-highlight-color: transparent; }
+.burger[aria-expanded="true"] .burger__word { transform: translate3d(0, -135%, 0); }
+.burger[aria-expanded="true"] .burger__word--close { transform: none; }
+/* Quart de tour du bouton Menu, une fois par visite (classe is-nudge posée par le script) : l'icône tourne de 90° pendant que les points
+   se resserrent vers le centre puis reprennent leur place. Propriété rotate (indépendante du scale de .burger__icon--bar). */
+@keyframes mnav-nudge-turn { from { rotate: 0deg; } to { rotate: 90deg; } }
+@keyframes mnav-nudge-1 { 50% { transform: translate(4px, 4px); } }
+@keyframes mnav-nudge-2 { 50% { transform: translate(-4px, 4px); } }
+@keyframes mnav-nudge-3 { 50% { transform: translate(4px, -4px); } }
+@keyframes mnav-nudge-4 { 50% { transform: translate(-4px, -4px); } }
+.burger.is-nudge .burger__icon { animation: mnav-nudge-turn 1.1s cubic-bezier(0.65, 0, 0.35, 1); }
+.burger.is-nudge .burger__dot { animation-duration: 1.1s; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+.burger.is-nudge .burger__dot--1 { animation-name: mnav-nudge-1; }
+.burger.is-nudge .burger__dot--2 { animation-name: mnav-nudge-2; }
+.burger.is-nudge .burger__dot--3 { animation-name: mnav-nudge-3; }
+.burger.is-nudge .burger__dot--4 { animation-name: mnav-nudge-4; }
+@media (prefers-reduced-motion: reduce) { .mbar, .burger, .burger__dot, .burger__word, .burger__line, [data-mi="item"], [data-mi="line"] > *, [data-mi="line"]::after, [data-mi="photo"], [data-mi="photo"] img, .mnav__char, .mnav__cta, .mnav__quick > *, .mnav, .mnav__screen, .msheet, .msheet__veil, .msheet__panel { transition-duration: 0.01s !important; transition-delay: 0s !important; } [data-mi="item"], [data-mi="line"] > *, [data-mi="line"]::after, [data-mi="photo"] img, .mnav__char, .mnav__cta, .mnav__quick > * { transform: none !important; } [data-mi="photo"] { clip-path: none !important; } .orient .rotate-phone__phone, .orient .rotate-phone__arrow-line, .orient .rotate-phone__arrow-head, .orient .rotate-phone__ghost { animation: none; } .burger.is-nudge .burger__icon, .burger.is-nudge .burger__dot { animation: none; } }
