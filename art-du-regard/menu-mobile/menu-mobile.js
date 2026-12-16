@@ -1,5 +1,5 @@
 /*!
- * Menu mobile et tablette « L'Art du Regard » (v1.0.2 du 25/11/2026 : point de 6 px gardé au centre de la croix, à l'essai ; v1.1.0 du 27/11/2026 : barre du bas visible pendant le défilement, cachée à l'arrêt ; v1.2.0 du 27/11/2026 : tab bar toujours visible, masquage coupé ; v1.3.0 du 02/12/2026 : le volet se refermait avant la fenêtre « Consultation offerte » ; v1.4.0 du 02/12/2026 : comme Itinéraire, le volet du menu reste ouvert sous la fenêtre de consultation, et Échap / Tab lui laissent la main tant qu'elle est ouverte ; v1.5.0 du 16/12/2026 : libellé « Menu » sous l'icône qui roule en « Fermer », quart de tour du bouton une fois par visite, sans surlignage au toucher) · module NK Studio créa
+ * Menu mobile et tablette « L'Art du Regard » (v1.0.2 du 25/11/2026 : point de 6 px gardé au centre de la croix, à l'essai ; v1.1.0 du 27/11/2026 : barre du bas visible pendant le défilement, cachée à l'arrêt ; v1.2.0 du 27/11/2026 : tab bar toujours visible, masquage coupé ; v1.3.0 du 02/12/2026 : le volet se refermait avant la fenêtre « Consultation offerte » ; v1.4.0 du 02/12/2026 : comme Itinéraire, le volet du menu reste ouvert sous la fenêtre de consultation, et Échap / Tab lui laissent la main tant qu'elle est ouverte ; v1.5.0 du 16/12/2026 : libellé « Menu » sous l'icône qui roule en « Fermer », quart de tour du bouton une fois par visite, sans surlignage au toucher ; v1.6.0 du 16/12/2026 : quart de tour répété toutes les 10 s jusqu'à la première ouverture du menu) · module NK Studio créa
  * Remplace les deux embeds (styles v12, script v6) du composant « Menu mobile » de Webflow : Webflow reste propre.
  * Source lisible du CSS : menu-mobile.css (même dossier) ; détail du montage : ArtDuRegard/13-webflow/menu-montage.md.
  *
@@ -184,28 +184,33 @@
       idleT = setTimeout(hideBar, IDLE);
     }
 
-    /* v1.5.0 (16/12/2026, choix de Kevin après le test d'une utilisatrice qui n'avait pas vu le menu) : une fois par visite, une seconde
-       après l'apparition de la barre (fin de l'intro sur l'accueil), le bouton Menu fait un quart de tour pendant que ses points se
-       resserrent puis reprennent leur place (classe is-nudge, animation dans le CSS). Jamais avec « réduire les animations ». */
+    /* v1.5.0 (16/12/2026, choix de Kevin après le test d'une utilisatrice qui n'avait pas vu le menu) : le bouton Menu fait un quart de tour
+       pendant que ses points se resserrent puis reprennent leur place (classe is-nudge, animation dans le CSS), une seconde après
+       l'apparition de la barre (fin de l'intro sur l'accueil). v1.6.0 (16/12/2026, Kevin) : il revient toutes les 10 s, et s'arrête pour
+       toute la visite dès que le menu a été ouvert une fois (sessionStorage). Jamais menu ouvert, onglet caché, sur desktop ou avec
+       « réduire les animations » (compromis WCAG 2.2.2 accepté par Kevin : pas de bouton d'arrêt, l'ouverture du menu l'arrête). */
+    var SEEN = 'nk-mnav-seen';
+    toggles.forEach(function (t) { t.addEventListener('click', function () { try { sessionStorage.setItem(SEEN, '1'); } catch (e) {} }); });
     (function nudge() {
       var btn = toggles.filter(function (t) { return !mnav.contains(t); })[0];
-      var KEY = 'nk-mnav-nudge';
-      try { if (!btn || sessionStorage.getItem(KEY)) return; } catch (e) { return; }
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || desktopNow()) return;
-      var t0 = Date.now();
+      if (!btn || seen() || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      var t0 = Date.now(), loop = 0;
       var iv = setInterval(function () {
         var ready = btn.offsetParent && !rootEl.classList.contains('nk-intro') && getComputedStyle(btn).opacity === '1'
           && btn.getBoundingClientRect().top < window.innerHeight;
         if (!ready && Date.now() - t0 < 20000) return;
         clearInterval(iv);
         if (!ready) return;
-        setTimeout(function () {
-          if (opened || desktopNow()) return;
-          try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
-          btn.classList.add('is-nudge');
-          setTimeout(function () { btn.classList.remove('is-nudge'); }, 1300);
-        }, 1000);
+        setTimeout(function () { play(); loop = setInterval(play, 10000); }, 1000);
       }, 250);
+      function play() {
+        if (seen()) { clearInterval(loop); return; }
+        if (opened || document.hidden || desktopNow()) return;
+        btn.classList.remove('is-nudge'); void btn.offsetWidth;
+        btn.classList.add('is-nudge');
+        setTimeout(function () { btn.classList.remove('is-nudge'); }, 1300);
+      }
+      function seen() { try { return !!sessionStorage.getItem(SEEN); } catch (e) { return true; } }
       function desktopNow() { return window.matchMedia('(min-width: 992px)').matches; }
     })();
 

@@ -110,7 +110,7 @@ html.mnav-open .header { transform: none !important; }
 .burger { -webkit-tap-highlight-color: transparent; }
 .burger[aria-expanded="true"] .burger__word { transform: translate3d(0, -135%, 0); }
 .burger[aria-expanded="true"] .burger__word--close { transform: none; }
-/* Quart de tour du bouton Menu, une fois par visite (classe is-nudge posée par le script) : l'icône tourne de 90° pendant que les points
+/* Quart de tour du bouton Menu (classe is-nudge posée par le script : 1 s après l'apparition de la barre puis toutes les 10 s, jusqu'à la première ouverture du menu, v1.6.0) : l'icône tourne de 90° pendant que les points
    se resserrent vers le centre puis reprennent leur place. Propriété rotate (indépendante du scale de .burger__icon--bar). */
 @keyframes mnav-nudge-turn { from { rotate: 0deg; } to { rotate: 90deg; } }
 @keyframes mnav-nudge-1 { 50% { transform: translate(4px, 4px); } }
