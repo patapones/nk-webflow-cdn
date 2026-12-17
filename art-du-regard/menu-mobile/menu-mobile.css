@@ -51,7 +51,7 @@
 .mnav.is-open .mnav__quick > :nth-child(2) { transition-delay: calc(var(--mi-end, 0.72s) + 0.77s); }
 
 /* 2. Barre du bas : la page garde une marge pour ne pas passer dessous ; masquée quand on descend (classe posée sur la balise html par le script du Menu) */
-@media (max-width: 991px) { body:has([data-mnav-root]) { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); } }
+@media (max-width: 991px) { body:has([data-mnav-root]) { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); } } @media (max-width: 767px) { body:has([data-mnav-root]) { padding-bottom: calc(max(4rem, 56px) + env(safe-area-inset-bottom)); } }
 html.is-bar-idle:not(.mnav-open) .mbar:not(:has(:focus-visible)) { transform: translateY(100%); }
 
 /* 3. Volet : remise en place instantanée à l'ouverture, page bloquée */
