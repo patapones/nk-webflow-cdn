@@ -113,14 +113,17 @@ html.mnav-open .header { transform: none !important; }
 /* Quart de tour du bouton Menu (classe is-nudge posée par le script : 1 s après l'apparition de la barre puis toutes les 10 s, jusqu'à la première ouverture du menu, v1.6.0) : l'icône tourne de 90° pendant que les points
    se resserrent vers le centre puis reprennent leur place. Propriété rotate (indépendante du scale de .burger__icon--bar). */
 @keyframes mnav-nudge-turn { from { rotate: 0deg; } to { rotate: 90deg; } }
-@keyframes mnav-nudge-1 { 50% { transform: translate(4px, 4px); } }
-@keyframes mnav-nudge-2 { 50% { transform: translate(-4px, 4px); } }
-@keyframes mnav-nudge-3 { 50% { transform: translate(4px, -4px); } }
-@keyframes mnav-nudge-4 { 50% { transform: translate(-4px, -4px); } }
-.burger.is-nudge .burger__icon { animation: mnav-nudge-turn 1.1s cubic-bezier(0.65, 0, 0.35, 1); }
-.burger.is-nudge .burger__dot { animation-duration: 1.1s; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+@keyframes mnav-nudge-1 { 40% { transform: translate(5px, 5px); } }
+@keyframes mnav-nudge-2 { 40% { transform: translate(-5px, 5px); } }
+@keyframes mnav-nudge-3 { 40% { transform: translate(5px, -5px); } }
+@keyframes mnav-nudge-4 { 40% { transform: translate(-5px, -5px); } }
+.burger.is-nudge .burger__icon { animation: mnav-nudge-turn 0.6s cubic-bezier(0.75, 0, 0.15, 1); }
+.burger.is-nudge .burger__dot { animation-duration: 0.6s; animation-timing-function: cubic-bezier(0.75, 0, 0.15, 1); }
 .burger.is-nudge .burger__dot--1 { animation-name: mnav-nudge-1; }
 .burger.is-nudge .burger__dot--2 { animation-name: mnav-nudge-2; }
 .burger.is-nudge .burger__dot--3 { animation-name: mnav-nudge-3; }
 .burger.is-nudge .burger__dot--4 { animation-name: mnav-nudge-4; }
-@media (prefers-reduced-motion: reduce) { .mbar, .burger, .burger__dot, .burger__word, .burger__line, [data-mi="item"], [data-mi="line"] > *, [data-mi="line"]::after, [data-mi="photo"], [data-mi="photo"] img, .mnav__char, .mnav__cta, .mnav__quick > *, .mnav, .mnav__screen, .msheet, .msheet__veil, .msheet__panel { transition-duration: 0.01s !important; transition-delay: 0s !important; } [data-mi="item"], [data-mi="line"] > *, [data-mi="line"]::after, [data-mi="photo"] img, .mnav__char, .mnav__cta, .mnav__quick > * { transform: none !important; } [data-mi="photo"] { clip-path: none !important; } .orient .rotate-phone__phone, .orient .rotate-phone__arrow-line, .orient .rotate-phone__arrow-head, .orient .rotate-phone__ghost { animation: none; } .burger.is-nudge .burger__icon, .burger.is-nudge .burger__dot { animation: none; } }
+.burger__dot::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: inherit; opacity: 0; pointer-events: none; }
+@keyframes mnav-pulse { 0% { opacity: 0.45; transform: scale(1); } 100% { opacity: 0; transform: scale(3.2); } }
+.burger.is-nudge .burger__dot::after { animation: mnav-pulse 1s cubic-bezier(0.2, 0.6, 0.3, 1) 0.45s both; }
+@media (prefers-reduced-motion: reduce) { .mbar, .burger, .burger__dot, .burger__word, .burger__line, [data-mi="item"], [data-mi="line"] > *, [data-mi="line"]::after, [data-mi="photo"], [data-mi="photo"] img, .mnav__char, .mnav__cta, .mnav__quick > *, .mnav, .mnav__screen, .msheet, .msheet__veil, .msheet__panel { transition-duration: 0.01s !important; transition-delay: 0s !important; } [data-mi="item"], [data-mi="line"] > *, [data-mi="line"]::after, [data-mi="photo"] img, .mnav__char, .mnav__cta, .mnav__quick > * { transform: none !important; } [data-mi="photo"] { clip-path: none !important; } .orient .rotate-phone__phone, .orient .rotate-phone__arrow-line, .orient .rotate-phone__arrow-head, .orient .rotate-phone__ghost { animation: none; } .burger.is-nudge .burger__icon, .burger.is-nudge .burger__dot, .burger.is-nudge .burger__dot::after { animation: none; } }
