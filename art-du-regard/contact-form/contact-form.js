@@ -1,9 +1,10 @@
 /*!
- * ContactForm v1.7.0 (15/12/2026) · étiquettes qui remontent + liste « Objet » sur mesure (L'Art du Regard) · module NK Studio créa
+ * ContactForm v1.8.0 (20/12/2026) · étiquettes qui remontent + liste « Objet » sur mesure (L'Art du Regard) · module NK Studio créa
  * Montage : ArtDuRegard/13-webflow/contact-montage.md (15/12/2026). Référence de geste : savor.it/contact.
  *
  * Ciblage : [data-form-group] = un champ (étiquette .contact-form__label + champ .contact-form__field) ;
  *           [data-form-group="select"] = le choix « Objet de votre demande » (select natif gardé pour l'envoi).
+ * - 1.8.0 : téléphone obligatoire quand le champ est « required » (demande de Valérie, 19/12) : message « Indiquez votre numéro de téléphone ».
  * - 1.7.0 : messages d'erreur sur plusieurs lignes entièrement visibles (téléphone : ils étaient coupés à la 2e ligne).
  * - 1.6.0 : téléphone français uniquement (plan de numérotation ARCEP) : 10 chiffres, 01 à 05 (fixes), 06 / 07 (portables),
  *   09 (box) ; +33 / 0033 ramenés au 0. Refusés : numéros spéciaux et surtaxés en 08 (risque d'arnaque au rappel),
@@ -261,6 +262,7 @@
     tel: "Indiquez un num\u00e9ro fran\u00e7ais \u00e0 10 chiffres (par exemple : 06 xx xx xx xx).",
     telSpecial: "Les num\u00e9ros sp\u00e9ciaux en 08 ne sont pas accept\u00e9s : indiquez votre portable ou votre fixe.",
     telFaux: "Ce num\u00e9ro ne semble pas valide : v\u00e9rifiez-le.",
+    telVide: "Indiquez votre num\u00e9ro de t\u00e9l\u00e9phone.",
     message: "\u00c9crivez votre message.",
     lien: "Les liens ne sont pas accept\u00e9s dans le message : d\u00e9crivez votre demande en quelques mots.",
     consent: "Cochez la case pour que Val\u00e9rie puisse vous r\u00e9pondre."
@@ -274,7 +276,7 @@
     if (field.tagName === "SELECT") return field.required && !field.value ? MESSAGES.objet : "";
     if (field.type === "email") { if (!v) return field.required ? MESSAGES.email : ""; return EMAIL_RE.test(v) ? "" : MESSAGES.emailFormat; }
     if (field.type === "tel") {
-      if (!v) return "";
+      if (!v) return field.required ? MESSAGES.telVide : "";
       if (!/^[+\d\s.()-]+$/.test(v)) return MESSAGES.tel;
       var n = v.replace(/[\s.()-]/g, "").replace(/^(\+33|0033)/, "0");
       if (!/^0\d{9}$/.test(n)) return MESSAGES.tel;
